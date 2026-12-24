@@ -155,7 +155,6 @@ func (m *model) questions() *huh.Form {
 				})),
 			huh.NewSelect[string]().Title("Start?").Options(
 				huh.NewOption("▶  Start", "start"),
-				huh.NewOption("⚙  Change more settings first", "change"),
 				huh.NewOption("■  Cancel", "cancel")).Value(&a.begin),
 		).WithHideFunc(isOld),
 		huh.NewGroup(huh.NewSelect[string]().TitleFunc(func() string { return a.run }, &a.run).Options(
