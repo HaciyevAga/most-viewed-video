@@ -28,6 +28,7 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
   and builds `tui/` into `.bin/most-viewed` (git-ignored), which asks for the settings and runs all
   stages. It stops for the user's approval before the full render.
 - Tests: `python3 test_config.py` and `(cd tui && go test .)` (offline).
+- CI tests on Ubuntu. GitHub often has no Mac free, so before a merge run all tests on a Mac by hand.
 
 ## The app (`tui/`)
 
