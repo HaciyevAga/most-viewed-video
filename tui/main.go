@@ -13,20 +13,11 @@ import (
 	"syscall"
 	"time"
 
-	bar "charm.land/bubbles/v2/progress"
 	"charm.land/bubbles/v2/spinner"
 	tea "charm.land/bubbletea/v2"
 	"charm.land/huh/v2"
 	"charm.land/lipgloss/v2"
-)
-
-var (
-	accent = lipgloss.NewStyle().Foreground(lipgloss.Color("#E85D9E")).Bold(true)
-	good   = lipgloss.NewStyle().Foreground(lipgloss.Color("#2E9E44"))
-	bad    = lipgloss.NewStyle().Foreground(lipgloss.Color("#F0506A")).Bold(true)
-	quiet  = lipgloss.NewStyle().Foreground(lipgloss.Color("#8C8C8C"))
-	strong = lipgloss.NewStyle().Bold(true)
-	page   = lipgloss.NewStyle().Padding(1, 2)
+	"github.com/charmbracelet/x/ansi"
 )
 
 type screen int
@@ -44,7 +35,9 @@ type model struct {
 	screen    screen
 	width     int
 	height    int
+	look      look
 	form      *huh.Form
+	langs     *huh.Select[string]
 	a         *answers
 	lead      int
 	name, out string
@@ -55,7 +48,6 @@ type model struct {
 	took      []time.Duration
 	cmd       *exec.Cmd
 	progress  progress
-	bar       bar.Model
 	spin      spinner.Model
 	lines     []string
 	estimate  string
@@ -106,6 +98,9 @@ func (m *model) questions() *huh.Form {
 		shapes = append(shapes, huh.NewOption(s.Label, i))
 	}
 
+	m.langs = huh.NewSelect[string]().Key("where").Title("Which Wikipedia?").Options(langs...).Height(m.listHeight()).Value(&a.language).
+		Description("Press / to search. Languages with other than Latin letters are not possible yet.")
+
 	home := huh.NewGroup(huh.NewSelect[string]().Title("What would you like to do?").Options(runs...).
 		Height(min(12, len(runs)+2)).Value(&a.run)).WithHideFunc(func() bool { return len(runs) == 1 })
 	person := huh.NewGroup(
@@ -115,17 +110,16 @@ func (m *model) questions() *huh.Form {
 	).WithHideFunc(func() bool { return knowsPerson() })
 	period := func() string { return a.period }
 	groups := []*huh.Group{home, person,
-		huh.NewGroup(huh.NewSelect[string]().Title("Which Wikipedia?").Options(langs...).Height(14).Value(&a.language).
-			Description("Press / to search. Languages with other than Latin letters are not possible yet.")).WithHideFunc(isOld),
-		huh.NewGroup(huh.NewSelect[string]().Title("Which time?").Value(&a.period).Options(
+		huh.NewGroup(m.langs).WithHideFunc(isOld),
+		huh.NewGroup(huh.NewSelect[string]().Key("time").Title("Which time?").Value(&a.period).Options(
 			huh.NewOption("The last 12 months", "year"),
 			huh.NewOption("Since 2020", "2020"),
 			huh.NewOption("Everything, since "+first.Format("2 January 2006"), "all"),
 			huh.NewOption("Choose the dates…", "custom"))).WithHideFunc(isOld),
 		huh.NewGroup(
-			huh.NewInput().Title("First day").Placeholder("2024-01-01").Value(&a.start).
+			huh.NewInput().Key("time").Title("First day").Placeholder("2024-01-01").Value(&a.start).
 				Validate(m.unlessBack(func(s string) error { return checkDay(s, first, last.AddDate(0, 0, -14)) })),
-			huh.NewInput().Title("Last day").Placeholder(iso(last)).Value(&a.end).Validate(m.unlessBack(func(s string) error {
+			huh.NewInput().Key("time").Title("Last day").Placeholder(iso(last)).Value(&a.end).Validate(m.unlessBack(func(s string) error {
 				from, err := time.Parse(time.DateOnly, a.start)
 				if err != nil {
 					from = first
@@ -133,8 +127,8 @@ func (m *model) questions() *huh.Form {
 				return checkDay(s, from.AddDate(0, 0, 14), last)
 			})),
 		).WithHideFunc(func() bool { return isOld() || period() != "custom" }),
-		huh.NewGroup(huh.NewSelect[int]().Title("Which size?").Options(shapes...).Value(&a.size)).WithHideFunc(isOld),
-		huh.NewGroup(huh.NewSelect[string]().Title("How fast?").Value(&a.speed).Height(7).OptionsFunc(func() []huh.Option[string] {
+		huh.NewGroup(huh.NewSelect[int]().Key("size").Title("Which size?").Options(shapes...).Value(&a.size)).WithHideFunc(isOld),
+		huh.NewGroup(huh.NewSelect[string]().Key("speed").Title("How fast?").Value(&a.speed).Height(7).OptionsFunc(func() []huh.Option[string] {
 			var options []huh.Option[string]
 			from, to := a.dates(lead)
 			for _, s := range speeds {
@@ -142,10 +136,10 @@ func (m *model) questions() *huh.Form {
 			}
 			return append(options, huh.NewOption("Choose the length…", "custom"))
 		}, []*string{&a.period, &a.start, &a.end})).WithHideFunc(isOld),
-		huh.NewGroup(huh.NewInput().Title("Length in seconds").Value(&a.seconds).Validate(m.unlessBack(checkSeconds))).
+		huh.NewGroup(huh.NewInput().Key("speed").Title("Length in seconds").Value(&a.seconds).Validate(m.unlessBack(checkSeconds))).
 			WithHideFunc(func() bool { return isOld() || a.speed != "custom" }),
 		huh.NewGroup(
-			huh.NewInput().Title("Name of this video").Value(&a.name).
+			huh.NewInput().Key("name").Title("Name of this video").Value(&a.name).
 				DescriptionFunc(func() string { return "Leave it empty for " + a.defaultName(lead) }, a).
 				Validate(m.unlessBack(func(s string) error {
 					if s == "" {
@@ -153,7 +147,7 @@ func (m *model) questions() *huh.Form {
 					}
 					return checkName(s)
 				})),
-			huh.NewSelect[string]().Title("Start?").Options(
+			huh.NewSelect[string]().Key("name").Title("Start?").Options(
 				huh.NewOption("▶  Start", "start"),
 				huh.NewOption("■  Cancel", "cancel")).Value(&a.begin),
 		).WithHideFunc(isOld),
@@ -166,6 +160,7 @@ func (m *model) questions() *huh.Form {
 }
 
 func (m *model) review() *huh.Form {
+	m.screen = reviewing
 	return m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[string]().Title("Happy with the photos and the test clip?").
 		Description(m.estimate+"\nThe files are in "+m.out).Value(&m.choice).Options(
 		huh.NewOption("▶  Make the full video", "make"),
@@ -189,7 +184,7 @@ func (m *model) change() tea.Cmd {
 	options := []huh.Option[int]{huh.NewOption(done, -1)}
 	for i, s := range m.settings {
 		line := []rune(fmt.Sprintf("%-30s %s", s.name(), s.Value))
-		if room := max(20, min(68, m.width-12)); len(line) > room {
+		if room := max(20, m.inside()-2); len(line) > room {
 			line = append(line[:room-1], '…')
 		}
 		options = append(options, huh.NewOption(string(line), i))
@@ -197,7 +192,7 @@ func (m *model) change() tea.Cmd {
 	m.screen, m.editing = changing, false
 	m.form = m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[int]().Title("Which setting?").
 		Description("Press / to search. Each change is saved at once in " + runFile(m.name) + ".").
-		Options(options...).Height(max(6, min(20, m.height-10))).Value(&m.pick))))
+		Options(options...).Height(max(6, min(24, m.height-8))).Value(&m.pick))))
 	return m.form.Init()
 }
 
@@ -212,7 +207,7 @@ func (m *model) edit(problem string) tea.Cmd {
 		about = append([]string{s.Note}, about...)
 	}
 	if problem != "" {
-		about = append([]string{bad.Render("Not saved: " + problem)}, about...)
+		about = append([]string{m.look.bad().Render("Not saved: " + problem)}, about...)
 	}
 	m.editing = true
 	var field huh.Field = huh.NewInput().Title(s.name()).Description(strings.Join(about, "\n")).Value(&m.value)
@@ -239,19 +234,35 @@ func (m *model) chosen() tea.Cmd {
 		m.value = m.settings[m.pick].Value
 		return m.edit("")
 	case m.reviewed && !m.changed:
-		m.screen, m.form = reviewing, m.review()
+		m.form = m.review()
 		return m.form.Init()
 	}
 	return m.begin(m.name)
 }
 
 func (m *model) styled(f *huh.Form) *huh.Form {
-	f = f.WithTheme(huh.ThemeFunc(huh.ThemeCharm)).WithShowHelp(true)
-	if m.width > 0 {
-		f = f.WithWidth(min(76, m.width-4))
-	}
-	return f
+	return f.WithTheme(theme(func() (look, int) { return m.look, m.across() })).WithShowHelp(false).WithWidth(m.across())
 }
+
+// inside is the width between the margins.
+func (m *model) inside() int {
+	if m.width == 0 {
+		return widest // the size of the window is not known yet
+	}
+	return max(20, min(widest, m.width-4))
+}
+
+func (m *model) wide() bool { return m.width >= wideWindow }
+
+// across is the width of the questions.
+func (m *model) across() int {
+	if m.wide() && m.screen != changing { // the settings need the whole width
+		return m.inside() - sideWidth - sideGap
+	}
+	return m.inside()
+}
+
+func (m *model) listHeight() int { return max(6, min(16, m.height-8)) }
 
 func clock(seconds int) string { return fmt.Sprintf("%d:%02d", seconds/60, seconds%60) }
 
@@ -309,19 +320,23 @@ func (m *model) next() tea.Cmd {
 
 func (m *model) Init() tea.Cmd {
 	if m.name != "" {
-		return m.begin(m.name)
+		return tea.Batch(tea.RequestBackgroundColor, m.begin(m.name))
 	}
-	return m.form.Init()
+	return tea.Batch(tea.RequestBackgroundColor, m.form.Init())
 }
 
 func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	switch msg := msg.(type) {
 	case tea.WindowSizeMsg:
 		m.width, m.height = msg.Width, msg.Height
-		m.bar.SetWidth(max(10, min(44, msg.Width-24)))
 		if m.form != nil {
+			m.langs.Height(m.listHeight())
 			m.styled(m.form)
 		}
+		msg.Height -= 6 // for the form: without the title, the keys and the margins
+		return m.pass(msg)
+	case tea.BackgroundColorMsg:
+		m.look.light = !msg.IsDark()
 	case tea.KeyPressMsg:
 		m.back = msg.String() == "shift+tab"
 		switch key := msg.String(); {
@@ -374,10 +389,15 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		}
 		openFile(m.sheet())
 		m.choice, m.reviewed = "make", true
-		m.screen, m.form = reviewing, m.review()
+		m.form = m.review()
 		return m, m.form.Init()
 	}
 
+	return m.pass(msg)
+}
+
+// pass gives a message to the questions and goes on when they are answered.
+func (m *model) pass(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.screen != asking && m.screen != changing && m.screen != reviewing {
 		return m, nil
 	}
@@ -442,15 +462,6 @@ func (m *model) answered() tea.Cmd {
 	return m.begin(name)
 }
 
-// The title with a small map in the colours of the video.
-func header() string {
-	block := func(color, text string) string {
-		return lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(text)
-	}
-	return block("#7B3FB5", "███") + " " + block("#D62839", "██") + " " + block("#C99A06", "█") + "   " + accent.Render("WIKIMOST") + "\n" +
-		block("#2F6FDE", "██") + " " + block("#1FA08A", "███") + " " + block("#F07F1D", "█") + "   " + quiet.Render("Wikipedia, as a moving map") + "\n\n"
-}
-
 func short(d time.Duration) string {
 	if d < time.Minute {
 		return fmt.Sprintf("%d s", int(d.Seconds()))
@@ -458,69 +469,186 @@ func short(d time.Duration) string {
 	return fmt.Sprintf("%d min %d s", int(d.Minutes()), int(d.Seconds())%60)
 }
 
-func (m *model) checklist() string {
-	var b strings.Builder
-	b.WriteString(strong.Render(m.name) + "\n\n")
+// questionStages are the steps of a new video, or none at the questions before them.
+func (m *model) questionStages() []stage {
+	if m.a.run != "" {
+		return nil
+	}
+	a, field, at := m.a, m.form.GetFocusedField(), -1
+	start, end := a.dates(m.lead)
+	size := sizes[a.size]
+	all := []struct {
+		key string
+		stage
+	}{
+		{"where", stage{title: "Wikipedia", detail: languageName(a.language)}},
+		{"time", stage{title: "Time", detail: start.Format("Jan 2006") + " to " + end.Format("Jan 2006")}},
+		{"size", stage{title: "Size", detail: fmt.Sprintf("%d × %d", size.Width, size.Height)}},
+		{"speed", stage{title: "Speed", detail: a.speed + ", " + clock(a.length(m.lead))}},
+		{"name", stage{title: "Name and start"}},
+	}
+	var stages []stage
+	for i, s := range all {
+		if field != nil && field.GetKey() == s.key {
+			at = i
+		}
+		stages = append(stages, s.stage)
+	}
+	if at < 0 {
+		return nil
+	}
+	for i := range stages {
+		switch {
+		case i < at:
+			stages[i].state = done
+		case i == at:
+			stages[i].state, stages[i].detail = running, "choosing"
+		default:
+			stages[i].detail = ""
+		}
+	}
+	return stages
+}
+
+// workStages are the steps of making the video.
+func (m *model) workStages() []stage {
+	var stages []stage
 	for i, s := range m.steps {
+		now := stage{title: s.title}
 		switch {
 		case i < m.at:
-			fmt.Fprintf(&b, "%s %-28s %s\n", good.Render("✔"), s.title, quiet.Render(short(m.took[i])))
-		case i > m.at:
-			b.WriteString(quiet.Render("· "+s.title) + "\n")
-		case m.screen == failed:
-			b.WriteString(bad.Render("✘ "+s.title) + "\n")
+			now.state, now.detail = done, short(m.took[i])
+		case i == m.at && m.screen == failed:
+			now.state = broken
+		case i == m.at:
+			if now.state = running; m.progress.part >= 0 {
+				now.detail = fmt.Sprintf("%d%%", int(m.progress.part*100))
+			}
+		}
+		stages = append(stages, now)
+	}
+	return stages
+}
+
+// timing says how long the running step will still take, or how long it has taken.
+func (m *model) timing() string {
+	if left := m.progress.left(time.Now()); left > 0 {
+		return "about " + short(left) + " left"
+	}
+	return short(time.Since(m.progress.begun))
+}
+
+func (m *model) lastLine() string {
+	if len(m.lines) == 0 {
+		return ""
+	}
+	return m.lines[len(m.lines)-1]
+}
+
+// work is the large tile of the running step.
+func (m *model) work(height int) string {
+	width, part := m.across(), m.progress.part
+	number := m.spin.View()
+	if part >= 0 {
+		number = fmt.Sprintf("%d%%", int(part*100))
+	}
+	text := []string{"", m.steps[m.at].title, number + "  " + m.timing()}
+	if part >= 0 && height >= 12 {
+		text = append([]string{"", m.steps[m.at].title, ""}, digits(number)...)
+		text = append(text, "", m.timing())
+	}
+	for len(text) < height-2 {
+		text = append(text, "")
+	}
+	text = append(text, fit(m.lastLine(), width-4), "")
+	return m.look.gauge(text, part, m.at, width, height)
+}
+
+// checklist has the steps for a narrow window.
+func (m *model) checklist() string {
+	var b strings.Builder
+	for i, s := range m.workStages() {
+		switch s.state {
+		case done:
+			fmt.Fprintf(&b, "%s%-26s %s\n", m.look.good().Render(marks[done]), s.title, m.look.quiet().Render(s.detail))
+		case later:
+			b.WriteString(m.look.quiet().Render(marks[later]+s.title) + "\n")
+		case broken:
+			b.WriteString(m.look.bad().Render(marks[broken]+s.title) + "\n")
 		default:
-			fmt.Fprintf(&b, "%s %s\n", m.spin.View(), accent.Render(s.title))
-			if p := m.progress; p.part >= 0 {
-				text := short(time.Since(p.begun))
-				if left := p.left(time.Now()); left > 0 {
-					text = "about " + short(left) + " left"
-				}
-				fmt.Fprintf(&b, "  %s %s\n", m.bar.ViewAs(p.part), quiet.Render(text))
+			b.WriteString(m.look.strong().Render(marks[running]+s.title) + "\n")
+			text := m.spin.View()
+			if m.progress.part >= 0 {
+				text = m.look.gauge([]string{s.detail}, m.progress.part, i, min(24, m.inside()-24), 1)
 			}
-			if n := len(m.lines); n > 0 {
-				line := []rune(m.lines[n-1])
-				b.WriteString("  " + quiet.Render(string(line[:min(len(line), max(20, m.width-8))])) + "\n")
-			}
+			b.WriteString(ansi.Truncate("  "+text+" "+m.look.quiet().Render(m.timing()), m.inside(), "…") + "\n")
+			b.WriteString("  " + m.look.quiet().Render(ansi.Truncate(m.lastLine(), m.inside()-2, "…")) + "\n")
 		}
 	}
 	return b.String()
 }
 
 func (m *model) View() tea.View {
-	body := ""
+	about, keys, right := m.name, "", ""
+	var stages []stage
+	wrapped := func(text string) string { return lipgloss.NewStyle().Width(m.across()).Render(text) }
+	quiet := m.look.quiet()
+	if m.screen == asking || m.screen == changing || m.screen == reviewing {
+		right = strings.TrimRight(m.form.View(), " \n")
+		help := m.form.Help()
+		keys = help.ShortHelpView(m.form.KeyBinds())
+	}
+	if m.screen == asking {
+		about, stages = "Wikipedia, as a moving map", m.questionStages()
+	} else if m.screen != changing {
+		stages = m.workStages()
+	}
+	tall := len(stages)*3-1 <= m.height-6
 	switch m.screen {
-	case asking:
-		body = m.form.View()
-	case changing:
-		body = strong.Render(m.name) + "\n\n" + m.form.View()
-	case reviewing:
-		body = m.checklist() + "\n" + m.form.View()
 	case working:
-		body = m.checklist() + "\n" + quiet.Render("ctrl+c stops; what is done is kept")
+		keys = quiet.Render("ctrl+c stops; what is done is kept")
+		if m.wide() {
+			height := max(len(stages), min(14, m.height-6))
+			if tall {
+				height = len(stages)*3 - 1
+			}
+			right = m.work(height)
+		}
 	case finished:
-		body = m.checklist() + "\n" + good.Bold(true).Render("Your video is ready") + "\n" + m.video() + "\n\n" +
-			"Most photos need a credit. Publish this file with the video:\n" + filepath.Join(m.out, "credits.csv") +
-			"\n\n" + quiet.Render("o open the video · q quit")
+		keys = quiet.Render("o open the video · q quit")
+		right = m.look.good().Bold(true).Render("Your video is ready") + "\n" + wrapped(m.video()) + "\n\n" +
+			wrapped("Most photos need a credit. Publish this file with the video:\n"+filepath.Join(m.out, "credits.csv"))
 	case failed:
+		keys = quiet.Render("q quit")
 		end := ""
 		if m.name != "" && len(m.steps) > 0 {
-			body = m.checklist() + "\n"
 			if runtime.GOOS == "linux" && m.steps[m.at].title == drawing {
-				end = "\n\nIf the browser did not start: npx playwright install-deps chromium-headless-shell"
+				end = "\n\n" + wrapped("If the browser did not start: npx playwright install-deps chromium-headless-shell")
 			}
-			end += "\n\n" + quiet.Render("Everything: runs/"+m.name+".log") + "\n" + quiet.Render("Try again: ./make-video.sh "+m.name)
+			end += "\n\n" + quiet.Render(wrapped("Everything: runs/"+m.name+".log\nTry again: ./make-video.sh "+m.name))
 		}
-		body += bad.Render(m.problem)
-		end += "\n\n" + quiet.Render("q quit")
+		right = m.look.bad().Render(wrapped(m.problem))
 		// The last lines tell the reason, so the first ones go when the window is low.
-		said := strings.Split(lipgloss.NewStyle().Width(max(20, m.width-4)).Render(strings.Join(m.lines, "\n")), "\n")
-		room := max(3, m.height-strings.Count(body+end, "\n")-3)
-		body += "\n" + strings.Join(said[max(0, len(said)-room):], "\n") + end
+		said := strings.Split(wrapped(strings.Join(m.lines, "\n")), "\n")
+		room := m.height - strings.Count(right+end, "\n") - 9
+		if !m.wide() {
+			room -= len(stages) + 1
+		}
+		right += "\n\n" + strings.Join(said[max(0, len(said)-max(3, room)):], "\n") + end
 	}
-	text := page.Render(header() + body)
+
+	body := right
+	if m.wide() && len(stages) > 0 {
+		body = lipgloss.JoinHorizontal(lipgloss.Top, m.look.sidebar(stages, tall), strings.Repeat(" ", sideGap), right)
+	} else if len(stages) > 0 && m.screen != asking {
+		body = strings.TrimRight(m.checklist()+"\n"+right, "\n")
+	}
+	keys = ansi.Truncate(keys, m.inside(), "…")
+	text := lipgloss.NewStyle().Padding(1, 2).Render(ansi.Truncate(m.look.header(about), m.inside(), "…") + "\n\n" + body + "\n\n" + keys)
 	if m.height > 0 && lipgloss.Height(text) > m.height {
-		text = body // the title goes first when the window is low
+		// The title goes first when the window is low, then the end of the text.
+		lines := strings.Split(body, "\n")
+		text = lipgloss.NewStyle().Padding(0, 2).Render(strings.Join(lines[:max(1, min(len(lines), m.height-1))], "\n") + "\n" + keys)
 	}
 	view := tea.NewView(text)
 	view.AltScreen = true
@@ -541,8 +669,7 @@ func main() {
 		quit("Please correct local.toml, or delete it to be asked again.\n" + err.Error())
 	}
 	m := &model{a: &answers{begin: "start"}, lead: lead,
-		bar:  bar.New(bar.WithColors(lipgloss.Color("#7B3FB5"), lipgloss.Color("#E85D9E"))),
-		spin: spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(accent))}
+		spin: spinner.New(spinner.WithSpinner(spinner.Dot))}
 	if len(os.Args) > 1 {
 		name := strings.TrimSuffix(filepath.Base(os.Args[1]), ".toml")
 		if _, err := os.Stat(runFile(name)); err != nil {

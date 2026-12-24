@@ -32,10 +32,10 @@ type size struct {
 }
 
 var sizes = []size{
-	{1080, 1350, "▯  Post       1080 × 1350   Instagram, Facebook"},
-	{1080, 1920, "▯  Story      1080 × 1920   Reels, TikTok, Shorts"},
-	{1080, 1080, "□  Square     1080 × 1080"},
-	{1920, 1080, "▭  Landscape  1920 × 1080   YouTube"},
+	{1080, 1350, "▯ Post       1080 × 1350  Instagram, Facebook"},
+	{1080, 1920, "▯ Story      1080 × 1920  Reels, TikTok, Shorts"},
+	{1080, 1080, "□ Square     1080 × 1080"},
+	{1920, 1080, "▭ Landscape  1920 × 1080  YouTube"},
 }
 
 // Seconds of video for a week of data. Calm is 7 minutes for 7 years.
@@ -65,6 +65,16 @@ func languages() (all []language) {
 		panic(err)
 	}
 	return
+}
+
+// languageName is the English name of a language, or its code when it is not in the list.
+func languageName(code string) string {
+	for _, l := range languages() {
+		if l.Code == code {
+			return l.English
+		}
+	}
+	return code
 }
 
 func (a *answers) dates(lead int) (start, end time.Time) {
@@ -180,13 +190,7 @@ func (a *answers) save(lead int) error {
 	fmt.Fprintf(&b, "[data]\nlanguage = %s\nname = %s\nstart = %s\nend = %s\n\n", quote(a.language), quote(a.name), iso(start), iso(end))
 	fmt.Fprintf(&b, "[video]\nwidth = %d\nheight = %d\nduration_seconds = %d\n", s.Width, s.Height, a.length(lead))
 	if !own {
-		english := a.language
-		for _, l := range languages() {
-			if l.Code == a.language {
-				english = l.English
-			}
-		}
-		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles on\", %s]\n", quote(english+" Wikipedia, {date}"))
+		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles on\", %s]\n", quote(languageName(a.language)+" Wikipedia, {date}"))
 	}
 	if err := os.MkdirAll("runs", 0o755); err != nil {
 		return err

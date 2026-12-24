@@ -283,7 +283,7 @@ func TestBack(t *testing.T) {
 		{enter, []string{"First day", "write it as"}}, // forward it is still checked
 		{back, []string{"Which time?", "> Choose the dates"}},
 		{down, []string{"> The last 12"}}, // from the last one to the first
-		{enter, []string{"Which size?", "> ▯  Post"}},
+		{enter, []string{"Which size?", "> ▯ Post"}},
 		{enter, []string{"How fast?", "> Calm"}},
 		{down, []string{"> Normal"}},
 		{down, []string{"> Fast"}},

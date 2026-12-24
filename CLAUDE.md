@@ -33,7 +33,8 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 ## The app (`tui/`)
 
 - Go with bubbletea, huh, lipgloss and bubbles, all v2. `main.go` has the screens, `settings.go`
-  the answers and the files they go to, `steps.go` starts the stages and reads their progress.
+  the answers and the files they go to, `steps.go` starts the stages and reads their progress,
+  `look.go` has the colours, the tiles and the theme of the questions. Red is only for errors.
 - `settings.py` shows and changes any setting of a run for the app: it writes only `runs/NAME.toml`,
   or `local.toml` for what is personal or already there, and undoes what `config.load` refuses.
   New settings appear in the app by themselves; the comment behind them in `config.toml` is their help.
