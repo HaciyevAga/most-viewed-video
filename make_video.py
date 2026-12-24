@@ -1,7 +1,8 @@
 """Make a video, from a few questions to the finished file.
 
-Usage: python3 make_video.py          asks for the settings of a new video
-       python3 make_video.py NAME     goes on with an earlier one (runs/NAME.toml)
+Usage: ./make-video.sh          asks for the settings of a new video
+       ./make-video.sh NAME     goes on with an earlier one (runs/NAME.toml)
+make-video.sh installs what is missing and starts this file.
 Every step keeps its results, so after a stop or an error just run it again with the NAME.
 """
 import json
@@ -81,7 +82,7 @@ def ask_run():
     def new_name(answer):
         matching(r"[\w-]+", "Use only letters, digits, - and _")(answer)
         if (RUNS / f"{answer}.toml").exists():
-            raise ValueError(f"There is one with this name; go on with it: python3 make_video.py {answer}")
+            raise ValueError(f"There is one with this name; go on with it: ./make-video.sh {answer}")
         return answer
 
     print("\nThe new video. Enter takes the value in brackets.")
@@ -127,19 +128,13 @@ def check_tools():
     """Stop with an explanation if something must be installed; install the npm packages."""
     missing = [tool for tool in ("node", "npm", "ffmpeg", "ffprobe") if not shutil.which(tool)]
     if missing:
-        raise SystemExit(f"Please install first: {', '.join(missing)}\n  macOS:         brew install node ffmpeg\n"
-                         "  Debian/Ubuntu: sudo apt install nodejs npm ffmpeg\n  Fedora:        sudo dnf install nodejs ffmpeg")
+        raise SystemExit(f"Missing: {', '.join(missing)}. ./make-video.sh installs them")
     if "-fps_mode" not in command("ffmpeg", "-v", "quiet", "-h", "long", capture_output=True, text=True).stdout:
         raise SystemExit("Your ffmpeg is too old: version 5.1 or later is needed")
-    if not (HERE / "node_modules" / "playwright").exists():
+    if not all((HERE / "node_modules" / name).exists() for name in ("playwright", "@vladmandic/face-api")):
         command("npm", "ci", check=True)
     # Does nothing if the browser is there already.
     command("npx", "playwright", "install", "chromium-headless-shell", check=True)
-    if sys.platform != "darwin":
-        import focus
-        if focus.cv2 is None:
-            print("Note: without OpenCV photos are cropped without looking for faces. To add it:\n"
-                  "  pip install -r requirements-linux.txt")
 
 
 def stage(script, *args):
@@ -152,7 +147,7 @@ def stage(script, *args):
 
 def make(path):
     cfg = config.load(path)
-    output, again = cfg["output_dir"], f"python3 make_video.py {path.stem}"
+    output, again = cfg["output_dir"], f"./make-video.sh {path.stem}"
     print(f"To stop: Ctrl+C. To go on later: {again}")
     stage("stage1_data.py", path)
     stage("stage2_clean.py", path)

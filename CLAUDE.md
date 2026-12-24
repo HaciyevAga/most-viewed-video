@@ -24,7 +24,8 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 - The repository is public material: never commit `local.toml`, `runs/`, `cache/`, `output/`,
   e-mail addresses or photos.
 - It must work on macOS and Linux. Python has no required packages.
-- `python3 make_video.py [NAME]` asks for the settings and runs all stages. It stops for the
+- `./make-video.sh [NAME]` is the one command for users: it installs missing tools after asking
+  and starts `make_video.py`, which asks for the settings and runs all stages. It stops for the
   user's approval before the full render. Test: `python3 test_make_video.py` (offline).
 
 ## Defaults
@@ -164,8 +165,8 @@ How it works:
 ## Stage 5: images and full render
 
 - Images: `python3 stage5_images.py` downloads what is missing and draws a contact sheet of the
-  most visible items (`--from RANK` for the next ones). Faces are found by `focus.swift` on macOS and by `focus.py`
-  (OpenCV if installed, otherwise a crop of the upper middle) elsewhere.
+  most visible items (`--from RANK` for the next ones). Faces are found by `faces.mjs`
+  (face-api in the browser that also draws the frames).
 - Video: `python3 stage5_render.py --test` makes one part and estimates the rest; without
   `--test` it makes everything that is not there yet, joins it and checks the file.
 - Never start the full render before the user has approved the contact sheet.

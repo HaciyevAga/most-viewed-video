@@ -5,6 +5,7 @@
   "dependencies": {
     "@fontsource/barlow-semi-condensed": "5.3.1",
     "@fontsource/brygada-1918": "5.3.1",
+    "@vladmandic/face-api": "1.7.15",
     "d3": "7.9.2",
     "d3-voronoi-treemap": "1.1.2",
     "playwright": "1.66.1"

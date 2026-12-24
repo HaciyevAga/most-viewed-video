@@ -14,8 +14,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg && pip install -r requirements-linux.txt
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
       - run: npm ci && npx playwright install --with-deps chromium-headless-shell
+      - run: bash -n make-video.sh
       - run: for t in test_*.py; do echo "== $t"; python "$t" || exit 1; done

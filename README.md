@@ -9,39 +9,24 @@ You choose the Wikipedia, the dates, the length and the size.
 
 ## Start
 
-You need macOS or Linux (on Windows: WSL), and:
-
-- Python 3.11 or later
-- Node.js 20 or later
-- ffmpeg 5.1 or later
-
-| System | Install |
-|---|---|
-| macOS | `brew install python node ffmpeg` |
-| Debian, Ubuntu | `sudo apt install python3 nodejs npm ffmpeg` |
-
-Then, in the folder of this project:
+You need macOS with [Homebrew](https://brew.sh), or Linux (on Windows: WSL). In the folder of
+this project:
 
 ```
-python3 make_video.py
+./make-video.sh
 ```
 
-It asks a few questions, installs the npm packages and a small browser, downloads the data and
-the photos, and shows you a sheet of photos and a short test. The full video is made only
+It offers to install what is missing, asks a few questions, downloads the data and the photos, and shows you a sheet of photos and a short test. The full video is made only
 after you say yes.
 
 Everything done so far is kept. After a stop or an error, go on with the name of the video:
 
 ```
-python3 make_video.py en-2024-01-01-2024-12-31
+./make-video.sh en-2024-01-01-2024-12-31
 ```
 
-### Linux
-
-- If the browser does not start: `npx playwright install-deps chromium-headless-shell`
-- To crop photos around faces, install OpenCV (in a virtual environment if your system asks
-  for one): `pip install -r requirements-linux.txt`. Without it, photos are cropped to their
-  upper middle. macOS finds faces by itself.
+It needs Python 3.11, Node.js 20 and ffmpeg 5.1, or later versions. Some Linux systems offer only
+older ones; the script then says which one to get from its website.
 
 ## Good to know
 

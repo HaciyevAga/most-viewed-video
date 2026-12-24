@@ -13,13 +13,11 @@ import json
 import os
 import re
 import subprocess
-import sys
 from collections import Counter
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import config
-import focus
 from stage1_data import replace_file
 from stage2_clean import TEXT, cached, read_corrections, write_csv
 from stage3_frame import HERE, keyframes, read_top
@@ -52,11 +50,8 @@ def choose(names, info, patterns):
 
 
 def measure(paths):
-    """Size, faces and focus of images: {path: {...}}. See focus.swift, and focus.py for
-    systems without it."""
-    if sys.platform != "darwin" or subprocess.run(["xcode-select", "-p"], capture_output=True).returncode:
-        return {path: focus.look(path) for path in paths}
-    done = subprocess.run(["swift", HERE / "focus.swift"], input="\n".join(paths), text=True,
+    """Size, faces and focus of images: {path: {...}}. See faces.mjs."""
+    done = subprocess.run(["node", HERE / "faces.mjs"], input="\n".join(paths), text=True,
                           stdout=subprocess.PIPE, encoding="utf-8", check=True)
     return {row.pop("path"): row for row in map(json.loads, done.stdout.splitlines())}
 
