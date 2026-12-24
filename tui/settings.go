@@ -251,9 +251,8 @@ func (a *answers) save(lead int) error {
 	fmt.Fprintf(&b, "[video]\nwidth = %d\nheight = %d\nduration_seconds = %d\n", s.Width, s.Height, a.length(lead))
 	if place.Code != "" {
 		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles in\", %s]\nnote = %s\n", quote(place.Within+", {date}"),
-			quote(languageName(place.Language)+" Wikipedia, readers in "+place.Within+
-				". Articles only. Wikimedia rounds the views and leaves out pages with few readers. "+
-				"The chart shows the total of the last {window_days} days for each day."))
+			quote(languageName(place.Language)+" Wikipedia articles read in "+place.Within+
+				". Wikimedia rounds the views and hides pages with few readers. The chart shows {window_days}-day totals."))
 	} else if !own {
 		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles on\", %s]\n", quote(languageName(a.language)+" Wikipedia, {date}"))
 	}

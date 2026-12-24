@@ -139,8 +139,12 @@ print(c["output_dir"], c["data"]["country"], c["data"]["language"], c["data"]["d
 			t.Errorf("the app looks in %s, the stages write to %s", dir, got[0])
 		}
 		if want := []string{"GB", "en", "2021-01-01", "the United Kingdom, {date}"}; !slices.Equal(got[1:5], want) ||
-			!strings.HasPrefix(got[5], "English Wikipedia, readers in the United Kingdom.") {
+			!strings.HasPrefix(got[5], "English Wikipedia articles read in the United Kingdom.") {
 			t.Error(got)
+		}
+		// The note has one line in the picture, and the one for a language just fits.
+		if len(got[5]) > 160 {
+			t.Error("the note is too long:", len(got[5]))
 		}
 	}
 }
