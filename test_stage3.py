@@ -2,6 +2,7 @@
 import subprocess
 import json
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -44,6 +45,12 @@ with tempfile.TemporaryDirectory() as tmp:
     png = first.read_bytes()
     assert png == second.read_bytes(), "the same date gave two different pictures"
     assert (int.from_bytes(png[16:20]), int.from_bytes(png[20:24])) == (1080, 1350)
+
+# Every font that can be chosen has the letters and the room; a wrong one would fail here.
+pairs = [{"title": title, "text": config.FONTS["text"][0]} for title in config.FONTS["title"]]
+pairs += [{"title": config.FONTS["title"][0], "text": text} for text in config.FONTS["text"][1:]]
+with ThreadPoolExecutor(3) as pool:
+    list(pool.map(lambda fonts: stage3.render([{"data": {**data, "fonts": fonts}, "png": None}]), pairs))
 
 # A letter that the font does not have must be reported, not drawn in another font.
 data["items"][0]["title"] = "中文"

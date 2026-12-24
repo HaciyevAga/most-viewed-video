@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { openPage } from "./browser.mjs";
 
 const jobs = JSON.parse(readFileSync(0, "utf8"));
-const { width, height } = jobs[0].data;
-const { browser, page, errors, fontProblems } = await openPage(width, height);
+const { width, height, fonts } = jobs[0].data; // the same for all
+const { browser, page, errors, fontProblems } = await openPage(width, height, fonts);
 let failed = false;
 try {
   for (const { data, png } of jobs) {

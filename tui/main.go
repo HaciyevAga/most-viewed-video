@@ -215,8 +215,12 @@ func (m *model) edit(problem string) tea.Cmd {
 		about = append([]string{bad.Render("Not saved: " + problem)}, about...)
 	}
 	m.editing = true
-	m.form = m.styled(huh.NewForm(huh.NewGroup(huh.NewInput().Title(s.name()).
-		Description(strings.Join(about, "\n")).Value(&m.value))))
+	var field huh.Field = huh.NewInput().Title(s.name()).Description(strings.Join(about, "\n")).Value(&m.value)
+	if len(s.Choices) > 0 {
+		field = huh.NewSelect[string]().Title(s.name()).Description(strings.Join(about, "\n")).
+			Options(huh.NewOptions(s.Choices...)...).Value(&m.value)
+	}
+	m.form = m.styled(huh.NewForm(huh.NewGroup(field)))
 	return m.form.Init()
 }
 

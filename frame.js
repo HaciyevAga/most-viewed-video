@@ -4,11 +4,26 @@
 const MARGIN = 14, TREE_TOP = 198, BELOW_TREE = 300;
 const INK = "#1b2430", GRID = "#d5dae0";
 const TOPIC_GAP = 9, ARTICLE_GAP = 2;
-const SANS = "Barlow Semi Condensed", SERIF = "Brygada 1918";
+let SANS, SERIF; // set by useFonts
 
 const svg = d3.select("svg");
 const canvas = document.createElement("canvas").getContext("2d");
 let drawn;
+
+// Loads the fonts {title, text} from their packages. Everything is measured, so call it first.
+async function useFonts({ title, text }) {
+  [SANS, SERIF] = [text, title];
+  const files = new Set([[text, 500], [text, 600], [title, 600]]
+    .map(([name, weight]) => `node_modules/@fontsource/${name.toLowerCase().replaceAll(" ", "-")}/${weight}.css`));
+  await Promise.all([...files].map(href => new Promise((resolve, reject) => {
+    const link = Object.assign(document.createElement("link"), { rel: "stylesheet", href, onload: resolve });
+    link.onerror = () => reject(new Error(`${href} is missing, run: npm ci`));
+    document.head.append(link);
+  })));
+  document.documentElement.style.setProperty("--text", `"${text}"`);
+  document.documentElement.style.setProperty("--title", `"${title}"`);
+  await Promise.all([...document.fonts].map(font => font.load()));
+}
 
 function textWidth(text, size, weight = 600, family = SANS) {
   canvas.font = `${weight} ${size}px "${family}"`;

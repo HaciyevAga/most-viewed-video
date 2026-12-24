@@ -31,6 +31,11 @@ free = [
   '^(GFDL|FAL|Attribution|Copyrighted free use|GODL|OGL|KOGL|L?GPL)\b',
 ]
 
+# Which ones are possible is in config.py (FONTS).
+[fonts]
+title = "Brygada 1918"           # of the title
+text = "Barlow Semi Condensed"   # of everything else
+
 # {window_days}, {trend_days} and {top_n} are filled in from [data], {date} per frame.
 [text]
 title = ["Azərbaycanca Vikipediyada ən çox", "oxunan məqalələr, {date}"]

@@ -28,6 +28,7 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
   and builds `tui/` into `.bin/most-viewed` (git-ignored), which asks for the settings and runs all
   stages. It stops for the user's approval before the full render.
 - Tests: `python3 test_config.py` and `(cd tui && go test .)` (offline).
+- CI tests on Ubuntu. GitHub often has no Mac free, so before a merge run all tests on a Mac by hand.
 
 ## The app (`tui/`)
 
@@ -142,6 +143,8 @@ How it works:
   opens `frame.html` in a headless browser, `frame.js` has `draw(data)` and `check()`.
 - All on-screen text, separators and the handle are `[text]` in the config; labels below
   `[video] min_text` are hidden.
+- The fonts are `[fonts]` in the config; `FONTS` in `config.py` lists the possible ones, each tested on
+  real frames. `useFonts()` in `frame.js` loads them before anything is measured.
 - The same date must give the same image: fixed seeds, fonts and browser pinned through
   npm. The first seed with all labels shown and areas within 1% wins.
 - `check()` runs on every frame. Overlaps, labels outside their cell and letters missing

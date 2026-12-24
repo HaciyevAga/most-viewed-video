@@ -219,6 +219,7 @@ func (a *answers) savePerson() error {
 // setting is one value of the config, as settings.py shows it.
 type setting struct {
 	Path        []string
+	Choices     []string // empty when any value can be typed
 	Value, Note string
 	Personal    bool
 }

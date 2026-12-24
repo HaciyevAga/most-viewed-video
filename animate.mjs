@@ -12,7 +12,7 @@ const workers = Math.max(1, Math.floor(availableParallelism() * 0.6));
 const problems = [];
 
 async function open(layouts) {
-  const tab = await openPage(timeline.width, timeline.height);
+  const tab = await openPage(timeline.width, timeline.height, timeline.fonts);
   await tab.page.addScriptTag({ path: new URL("animation.js", import.meta.url).pathname });
   await tab.page.evaluate(([t, l]) => { T = JSON.parse(t); L = JSON.parse(l); }, [timelineText, layouts]);
   return tab;

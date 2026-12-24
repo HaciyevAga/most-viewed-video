@@ -4,6 +4,14 @@ import tomllib
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
+# Each is the package @fontsource/name-in-small-letters in package.json. The texts below the
+# map have little room, so there only narrow fonts work; test_stage3.py draws with all of them.
+FONTS = {
+    "title": ["Brygada 1918", "Playfair Display", "Lora", "Merriweather", "Inter", "Barlow Semi Condensed"],
+    "text": ["Barlow Semi Condensed", "Barlow Condensed", "Roboto Condensed", "IBM Plex Sans Condensed",
+             "Fira Sans Condensed"],
+}
+
 
 def merge(below, above):
     """Tables are merged setting by setting; anything else, lists too, is replaced."""
@@ -42,6 +50,9 @@ def load(path="config.toml", today=None):
         raise ValueError("video.width and video.height must be even numbers")
     if not 0 <= video["crf"] <= 51:
         raise ValueError("video.crf must be from 0 to 51")
+    for role, names in FONTS.items():
+        if cfg["fonts"][role] not in names:
+            raise ValueError(f"fonts.{role} must be one of: {', '.join(names)}")
     if data["start"] > data["end"]:
         raise ValueError("data.start is after data.end")
 

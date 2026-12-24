@@ -169,7 +169,8 @@ def sheet(cfg, photos, missing, credits, start):
              for n, i in enumerate(ranks, start)]
     path = output / f"contact_sheet_{start}-{start + len(cells) - 1}.png"
     subprocess.run(["node", HERE / "sheet.mjs", path], check=True, text=True, encoding="utf-8",
-                   input=json.dumps({"topics": topics, "cells": cells, "min_text": cfg["video"]["min_text"]}))
+                   input=json.dumps({"topics": topics, "cells": cells, "min_text": cfg["video"]["min_text"],
+                                     "fonts": cfg["fonts"]}))
     print(f"Contact sheet -> {path}")
 
 
