@@ -73,9 +73,9 @@ everywhere) or a country (6 countries, readers there only).
 | France | French | 475 |
 | Italy | Italian | 438 |
 
-(1 January 2021 has no data for Germany and India, so it is not counted for them.) Canada (176) and Spain (139) are
-left out: their trend charts would drop to zero too often. Japan has the data, but the
-fonts lack its letters. Azerbaijan and Turkey have no data in this list.
+(1 January 2021 has no data for Germany and India, so it is not counted for them.) Canada (176),
+Spain (128) and Poland (101) are left out: their trend charts would drop to zero too often. Japan
+has the data, but the fonts lack its letters. Azerbaijan and Turkey have no data in this list.
 
 - Data: `metrics/pageviews/top-per-country/{country}/all-access/YYYY/MM/DD`. Only articles of the
   country's main Wikipedia are used. Views are rounded up by Wikimedia (`views_ceil`), and
