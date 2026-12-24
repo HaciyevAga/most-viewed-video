@@ -6,9 +6,11 @@ import (
 	"fmt"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 
 	bar "charm.land/bubbles/v2/progress"
@@ -228,7 +230,6 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		switch key := msg.String(); {
 		case key == "ctrl+c":
 			m.stopped = true
-			stop(m.cmd)
 			return m, tea.Quit
 		case m.screen == finished && key == "o":
 			openFile(m.video())
@@ -445,7 +446,13 @@ func main() {
 	}
 	m.form = m.questions()
 	program = tea.NewProgram(m)
-	if _, err := program.Run(); err != nil {
+	// The window was closed. Bubble Tea itself only ends on the other signals.
+	closed := make(chan os.Signal, 1)
+	signal.Notify(closed, syscall.SIGHUP)
+	go func() { <-closed; program.Quit() }()
+	_, err = program.Run()
+	stop(m.cmd) // it has a group of its own, so nothing else ends it
+	if err != nil {
 		quit(err.Error())
 	}
 	if m.stopped && m.name != "" {
