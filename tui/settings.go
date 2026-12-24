@@ -207,7 +207,7 @@ func (a *answers) savePerson() error {
 		local[table][key] = value
 	}
 	set("text", "handle", a.handle)
-	set("wikimedia", "user_agent", "most-viewed-video/0.1 ("+a.mail+")")
+	set("wikimedia", "user_agent", "wikimost/0.1 ("+a.mail+")")
 	var b bytes.Buffer
 	b.WriteString("# Personal settings, on top of every config. Not in git.\n")
 	if err := toml.NewEncoder(&b).Encode(local); err != nil {

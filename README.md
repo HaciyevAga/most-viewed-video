@@ -1,9 +1,11 @@
-# Most viewed over time
+# Wikimost
 
 Makes an animated video of the most read Wikipedia articles over time: a moving map where
 each article is as large as its share of the views, with photos, topics, a trend chart and a top 5.
 
 You choose the Wikipedia, the dates, the length and the size.
+
+Wikimost is not affiliated with the Wikimedia Foundation. Wikipedia is its trademark.
 
 ![One frame of a video: Azerbaijani Wikipedia in the week of Novruz](docs/example.png)
 

@@ -1,4 +1,4 @@
-# "Most viewed over time" video
+# Wikimost
 
 A configurable animated video of the most viewed items over time.
 First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
@@ -25,7 +25,7 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
   e-mail addresses or photos.
 - It must work on macOS and Linux. Python has no required packages; Go is only for the app.
 - `./make-video.sh [NAME]` is the one command for users: it installs missing tools after asking
-  and builds `tui/` into `.bin/most-viewed` (git-ignored), which asks for the settings and runs all
+  and builds `tui/` into `.bin/wikimost` (git-ignored), which asks for the settings and runs all
   stages. It stops for the user's approval before the full render.
 - Tests: `python3 test_config.py` and `(cd tui && go test .)` (offline).
 - CI tests on Ubuntu. GitHub often has no Mac free, so before a merge run all tests on a Mac by hand.

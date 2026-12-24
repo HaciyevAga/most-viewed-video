@@ -1,4 +1,4 @@
-module most-viewed-video
+module wikimost
 
 go 1.26.0
 

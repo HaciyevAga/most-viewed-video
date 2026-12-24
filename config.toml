@@ -100,7 +100,7 @@ desktop_share = [0.0015, 0.7]
 
 # Settings that belong to one adapter only.
 [wikimedia]
-# Wikimedia wants to know whom to contact: "most-viewed-video/0.1 (you@example.com)".
+# Wikimedia wants to know whom to contact: "wikimost/0.1 (you@example.com)".
 user_agent = ""             # yours belongs in local.toml
 
 

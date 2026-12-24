@@ -22,5 +22,5 @@ jobs:
         run: brew install ffmpeg
       - run: npm ci && npx playwright install --with-deps chromium-headless-shell
       - run: bash -n make-video.sh
-      - run: cd tui && go vet . && go test . && go build -o ../.bin/most-viewed .
+      - run: cd tui && go vet . && go test . && go build -o ../.bin/wikimost .
       - run: for t in test_*.py; do echo "== $t"; python "$t" || exit 1; done

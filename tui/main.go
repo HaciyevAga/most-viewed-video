@@ -447,7 +447,7 @@ func header() string {
 	block := func(color, text string) string {
 		return lipgloss.NewStyle().Foreground(lipgloss.Color(color)).Render(text)
 	}
-	return block("#7B3FB5", "███") + " " + block("#D62839", "██") + " " + block("#C99A06", "█") + "   " + accent.Render("MOST VIEWED") + "\n" +
+	return block("#7B3FB5", "███") + " " + block("#D62839", "██") + " " + block("#C99A06", "█") + "   " + accent.Render("WIKIMOST") + "\n" +
 		block("#2F6FDE", "██") + " " + block("#1FA08A", "███") + " " + block("#F07F1D", "█") + "   " + quiet.Render("Wikipedia, as a moving map") + "\n\n"
 }
 
@@ -524,7 +524,7 @@ func (m *model) View() tea.View {
 	}
 	view := tea.NewView(text)
 	view.AltScreen = true
-	view.WindowTitle = "Most viewed"
+	view.WindowTitle = "Wikimost"
 	return view
 }
 
