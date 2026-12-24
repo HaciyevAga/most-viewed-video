@@ -9,6 +9,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"runtime"
+	"slices"
 	"strings"
 	"syscall"
 	"time"
@@ -56,8 +57,12 @@ type model struct {
 	pick      int  // the chosen setting, below 0 for none
 	editing   bool // its value is asked, not which one
 	value     string
-	changed   bool // since the last start
-	reviewed  bool // the test clip is there
+	changed   bool      // since the last start
+	drafting  bool      // the settings are changed before the video has a name
+	waiting   *huh.Form // the questions, while drafting
+	changes   []change
+	changesOf string // the language or country they were made for
+	reviewed  bool   // the test clip is there
 	problem   string
 	stopped   bool
 	back      bool // the last key was shift+tab
@@ -154,6 +159,10 @@ func (m *model) questions() *huh.Form {
 		}, []*string{&a.what, &a.period, &a.start, &a.end})).WithHideFunc(isOld),
 		huh.NewGroup(huh.NewInput().Key("speed").Title("Length in seconds").Value(&a.seconds).Validate(m.unlessBack(checkSeconds))).
 			WithHideFunc(func() bool { return isOld() || a.speed != "custom" }),
+		huh.NewGroup(huh.NewSelect[string]().Key("settings").Title("Advanced settings").Value(&a.settings).
+			Description("Colours, fonts, texts, how many articles, and more.\nYou can also change them after the test clip.").Options(
+			huh.NewOption("✔  Keep them as they are", "keep"),
+			huh.NewOption("⚙  Change settings", "change"))).WithHideFunc(isOld),
 		huh.NewGroup(
 			huh.NewInput().Key("name").Title("Name of this video").Value(&a.name).
 				DescriptionFunc(func() string { return "Leave it empty for " + a.defaultName(lead) }, a).
@@ -187,15 +196,76 @@ func (m *model) review() *huh.Form {
 		huh.NewOption("■  Stop here, to correct photos or topics first", "stop")))))
 }
 
+// run is the name of the run whose settings are shown.
+func (m *model) run() string {
+	if m.drafting {
+		return draft
+	}
+	return m.name
+}
+
+// kept are the changes made in the draft. Texts and topics differ between languages, so they
+// are only for the one they were made for.
+func (m *model) kept() []change {
+	if m.changesOf != folder(m.a.wiki(), m.a.place().Code) {
+		return nil
+	}
+	return m.changes
+}
+
+// draft shows the settings of the new video; the questions wait at the name.
+func (m *model) draft() tea.Cmd {
+	if err := m.savePerson(); err != nil {
+		return m.fail(err.Error())
+	}
+	m.changes, m.changesOf = m.kept(), folder(m.a.wiki(), m.a.place().Code)
+	err := m.a.write(m.lead, draft, "draft")
+	if err == nil {
+		err = apply(draft, m.changes)
+	}
+	if err != nil {
+		return m.fail(err.Error())
+	}
+	m.waiting, m.drafting, m.pick = m.form, true, -1
+	return m.change()
+}
+
+// drafted goes back to the questions.
+func (m *model) drafted() tea.Cmd {
+	os.Remove(runFile(draft))
+	m.screen, m.form, m.drafting, m.changed = asking, m.waiting, false, false
+	m.styled(m.form)
+	return tea.Batch(m.form.GetFocusedField().Focus(), func() tea.Msg {
+		return tea.WindowSizeMsg{Width: m.width, Height: m.height} // it may have changed meanwhile
+	})
+}
+
+// savePerson writes the answers about the person, once.
+func (m *model) savePerson() error {
+	if m.a.mail == "" {
+		return nil
+	}
+	err := m.a.savePerson()
+	if err == nil {
+		m.a.mail = ""
+	}
+	return err
+}
+
 // change shows the list of all settings.
 func (m *model) change() tea.Cmd {
 	var err error
-	if m.settings, err = readSettings(m.name); err != nil {
+	if m.settings, err = readSettings(m.run()); err != nil {
 		return m.fail(err.Error())
 	}
+	where := "Each change is saved at once in " + runFile(m.name) + "."
 	done := "✔  Done, start"
 	if m.reviewed && !m.changed {
 		done = "✔  Done"
+	}
+	if m.drafting {
+		done, where = "✔  Done, go on", "The changes are for this video only."
+		m.settings = slices.DeleteFunc(m.settings, func(s setting) bool { return asked[s.name()] })
 	}
 	options := []huh.Option[int]{huh.NewOption(done, -1)}
 	for i, s := range m.settings {
@@ -207,7 +277,7 @@ func (m *model) change() tea.Cmd {
 	}
 	m.screen, m.editing = changing, false
 	m.form = m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[int]().Title("Which setting?").
-		Description("Press / to search. Each change is saved at once in " + runFile(m.name) + ".").
+		Description("Press / to search. " + where).
 		Options(options...).Height(max(6, min(24, m.height-8))).Value(&m.pick))))
 	return m.form.Init()
 }
@@ -240,15 +310,20 @@ func (m *model) chosen() tea.Cmd {
 	switch {
 	case m.editing:
 		if s := m.settings[m.pick]; m.value != s.Value {
-			if err := changeSetting(m.name, s, m.value); err != nil {
+			if err := changeSetting(m.run(), s, m.value); err != nil {
 				return m.edit(err.Error())
 			}
 			m.changed = true
+			if m.drafting && !s.Personal { // those are in local.toml already
+				m.changes = append(m.changes, change{s, m.value})
+			}
 		}
 		return m.change()
 	case m.pick >= 0:
 		m.value = m.settings[m.pick].Value
 		return m.edit("")
+	case m.drafting:
+		return m.drafted()
 	case m.reviewed && !m.changed:
 		m.form = m.review()
 		return m.form.Init()
@@ -412,13 +487,25 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	return m.pass(msg)
 }
 
+// field is the key of the question that is asked now.
+func (m *model) field() string {
+	if f := m.form.GetFocusedField(); f != nil {
+		return f.GetKey()
+	}
+	return ""
+}
+
 // pass gives a message to the questions and goes on when they are answered.
 func (m *model) pass(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.screen != asking && m.screen != changing && m.screen != reviewing {
 		return m, nil
 	}
+	before := m.field()
 	next, cmd := m.form.Update(msg)
 	m.form = next.(*huh.Form)
+	if m.screen == asking && before == "settings" && m.field() == "name" && m.a.settings == "change" {
+		return m, m.draft()
+	}
 	if m.form.State == huh.StateAborted {
 		return m, tea.Quit
 	}
@@ -456,10 +543,8 @@ func (m *model) answered() tea.Cmd {
 	if m.a.begin == "cancel" {
 		return tea.Quit
 	}
-	if m.a.mail != "" {
-		if err := m.a.savePerson(); err != nil {
-			return m.fail(err.Error())
-		}
+	if err := m.savePerson(); err != nil {
+		return m.fail(err.Error())
 	}
 	name := m.a.run
 	if name == "" {
@@ -467,7 +552,7 @@ func (m *model) answered() tea.Cmd {
 			name = m.a.defaultName(m.lead)
 		}
 		m.a.name = name
-		if err := m.a.save(m.lead); err != nil {
+		if err := m.a.save(m.lead, m.kept()...); err != nil {
 			return m.fail(err.Error())
 		}
 	}
@@ -490,12 +575,17 @@ func (m *model) questionStages() []stage {
 	if m.a.run != "" {
 		return nil
 	}
-	a, field, at := m.a, m.form.GetFocusedField(), -1
+	a, at := m.a, -1
 	start, end := a.dates(m.lead)
 	size := sizes[a.size]
 	speed := clock(a.length(m.lead))
 	if a.speed != "custom" {
 		speed = a.speed + ", " + speed
+	}
+	changes, names := "as they are", map[string]bool{}
+	for _, c := range m.kept() {
+		names[c.name()] = true
+		changes = fmt.Sprintf("%d changed", len(names))
 	}
 	where := languageName(a.language)
 	if c := a.place(); c.Code != "" {
@@ -510,11 +600,12 @@ func (m *model) questionStages() []stage {
 		{"time", stage{title: "Time", detail: start.Format("Jan 2006") + " to " + end.Format("Jan 2006")}},
 		{"size", stage{title: "Size", detail: fmt.Sprintf("%d × %d", size.Width, size.Height)}},
 		{"speed", stage{title: "Speed", detail: speed}},
+		{"settings", stage{title: "Settings", detail: changes}},
 		{"name", stage{title: "Name and start"}},
 	}
 	var stages []stage
 	for i, s := range all {
-		if field != nil && field.GetKey() == s.key {
+		if m.field() == s.key {
 			at = i
 		}
 		stages = append(stages, s.stage)
@@ -615,6 +706,9 @@ func (m *model) checklist() string {
 
 func (m *model) View() tea.View {
 	about, keys, right := m.name, "", ""
+	if m.drafting {
+		about = "Settings of the new video"
+	}
 	var stages []stage
 	wrapped := func(text string) string { return lipgloss.NewStyle().Width(m.across()).Render(text) }
 	quiet := m.look.quiet()
@@ -713,6 +807,7 @@ func main() {
 	signal.Notify(closed, syscall.SIGHUP)
 	go func() { <-closed; program.Quit() }()
 	_, err = program.Run()
+	os.Remove(runFile(draft))
 	stop(m.cmd) // it has a group of its own, so nothing else ends it
 	if err != nil {
 		quit(err.Error())

@@ -12,6 +12,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -57,6 +58,7 @@ type answers struct {
 	period, start, end   string
 	size                 int
 	speed, seconds, name string
+	settings             string // change to see them all before the name
 	begin                string // start, change or cancel
 }
 
@@ -233,7 +235,37 @@ func base(code string) (string, bool) {
 	return "languages/en.toml", false
 }
 
-func (a *answers) save(lead int) error {
+// draft is the run whose settings are changed before the video has a name.
+const draft = ".draft"
+
+// change is a setting that was changed in the draft.
+type change struct {
+	setting
+	value string
+}
+
+// asked are the settings that have a question of their own.
+var asked = map[string]bool{"data · start": true, "data · end": true, "video · width": true,
+	"video · height": true, "video · duration_seconds": true}
+
+// save writes the file of a new video, with the changes made in the draft.
+func (a *answers) save(lead int, changes ...change) error {
+	if err := a.write(lead, a.name, a.name); err != nil {
+		return err
+	}
+	return apply(a.name, changes)
+}
+
+func apply(run string, changes []change) error {
+	for _, c := range changes {
+		if err := changeSetting(run, c.setting, c.value); err != nil {
+			return fmt.Errorf("%s: %w", c.name(), err)
+		}
+	}
+	return nil
+}
+
+func (a *answers) write(lead int, file, name string) error {
 	start, end := a.dates(lead)
 	below, own := base(a.wiki())
 	place := a.place()
@@ -247,7 +279,7 @@ func (a *answers) save(lead int) error {
 	if place.Code != "" {
 		fmt.Fprintf(&b, "country = %s\n", quote(place.Code))
 	}
-	fmt.Fprintf(&b, "name = %s\nstart = %s\nend = %s\n\n", quote(a.name), iso(start), iso(end))
+	fmt.Fprintf(&b, "name = %s\nstart = %s\nend = %s\n\n", quote(name), iso(start), iso(end))
 	fmt.Fprintf(&b, "[video]\nwidth = %d\nheight = %d\nduration_seconds = %d\n", s.Width, s.Height, a.length(lead))
 	if place.Code != "" {
 		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles in\", %s]\nnote = %s\n", quote(place.Within+", {date}"),
@@ -259,7 +291,7 @@ func (a *answers) save(lead int) error {
 	if err := os.MkdirAll("runs", 0o755); err != nil {
 		return err
 	}
-	return os.WriteFile(runFile(a.name), []byte(b.String()), 0o644)
+	return os.WriteFile(runFile(file), []byte(b.String()), 0o644)
 }
 
 // savePerson keeps what else is in local.toml.
@@ -348,6 +380,7 @@ func leadDays() (int, error) {
 // earlierRuns are the names of the videos made before, the latest first.
 func earlierRuns() (names []string) {
 	files, _ := filepath.Glob("runs/*.toml")
+	files = slices.DeleteFunc(files, func(f string) bool { return f == runFile(draft) })
 	when := func(f string) time.Time {
 		if info, err := os.Stat(f); err == nil {
 			return info.ModTime()

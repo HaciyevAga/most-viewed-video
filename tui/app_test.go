@@ -289,6 +289,72 @@ func TestChangeSettings(t *testing.T) {
 	}
 }
 
+// The settings of a new video, changed before it has a name.
+func TestDraft(t *testing.T) {
+	project(t)
+	a := &answers{what: "language", language: "en", mail: "me@example.com", handle: "@me", name: "one", speed: "Calm", begin: "start"}
+	m := &model{a: a, lead: 96, width: 90, height: 40}
+	m.form = m.questions()
+	set := func(name, value string) {
+		t.Helper()
+		for i, s := range m.settings {
+			if s.name() == name {
+				m.pick = i
+				m.chosen()
+				m.value = value
+				if m.chosen(); m.editing {
+					t.Fatal("not saved:", name)
+				}
+				return
+			}
+		}
+		t.Fatal("not in the list:", name)
+	}
+	if m.draft(); m.screen != changing || !m.drafting {
+		t.Fatal(m.problem)
+	}
+	for _, s := range m.settings {
+		if asked[s.name()] {
+			t.Error("asked twice:", s.name())
+		}
+	}
+	set("data · top_n", "15")
+	set("text · top", "Best")
+	set("text · handle", "@you")
+	if len(earlierRuns()) != 0 {
+		t.Error("the draft is offered as a video:", earlierRuns())
+	}
+	m.pick = -1
+	if m.chosen(); m.screen != asking || m.drafting || len(m.kept()) != 2 {
+		t.Fatal(m.screen, m.kept())
+	}
+	if _, err := os.Stat(runFile(draft)); err == nil {
+		t.Error("the draft is still there")
+	}
+	// Another answer keeps the changes, another language does not: its texts are others.
+	a.size = 3
+	if a.language = "az"; len(m.kept()) != 0 {
+		t.Error("English texts in an Azerbaijani video")
+	}
+	a.language = "en"
+	if err := a.save(m.lead, m.kept()...); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.savePerson(); err != nil {
+		t.Fatal(err)
+	}
+	all, err := readSettings("one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range all {
+		want := map[string]string{"data · top_n": "15", "text · top": "Best", "video · width": "1920", "text · handle": "@you"}[s.name()]
+		if want != "" && s.Value != want {
+			t.Errorf("%s is %s instead of %s", s.name(), s.Value, want)
+		}
+	}
+}
+
 // watched lets a test look at the form while the program runs.
 type watched struct {
 	sync.Mutex
@@ -357,6 +423,12 @@ func TestBack(t *testing.T) {
 		{enter, []string{"Length in seconds"}},
 		{enter, []string{"Length in seconds", "a number of seconds"}},
 		{back, []string{"How fast?", "> Choose the length"}},
+		{down, []string{"> Calm"}},
+		{enter, []string{"Advanced settings", "> ✔  Keep"}},
+		{down, []string{"> ⚙  Change"}},
+		{enter, []string{"Which setting?", "Done, go on"}},
+		{enter, []string{"Name of this video"}},
+		{back, []string{"Advanced settings", "> ⚙  Change"}},
 	} {
 		p.Send(s.key)
 		if w.shows(t, s.want...); t.Failed() {

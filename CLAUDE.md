@@ -38,6 +38,8 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 - `settings.py` shows and changes any setting of a run for the app: it writes only `runs/NAME.toml`,
   or `local.toml` for what is personal or already there, and undoes what `config.load` refuses.
   New settings appear in the app by themselves; the comment behind them in `config.toml` is their help.
+- Before a new video has a name, its settings are changed in `runs/.draft.toml`, which is removed
+  afterwards. The changes are kept in the app and made again in the file of the video.
 - It holds no logic of the stages. It reads progress from their output: `12/40`, `12 of 40` and
   `Part 2 of 9` (`... done`). Keep such lines in long stages, and flush them.
 - All output of a run is also in `runs/NAME.log`.
