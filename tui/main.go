@@ -493,6 +493,10 @@ func (m *model) questionStages() []stage {
 	a, field, at := m.a, m.form.GetFocusedField(), -1
 	start, end := a.dates(m.lead)
 	size := sizes[a.size]
+	speed := clock(a.length(m.lead))
+	if a.speed != "custom" {
+		speed = a.speed + ", " + speed
+	}
 	where := languageName(a.language)
 	if c := a.place(); c.Code != "" {
 		where = c.Name
@@ -505,7 +509,7 @@ func (m *model) questionStages() []stage {
 		{"where", stage{title: "Where", detail: where}},
 		{"time", stage{title: "Time", detail: start.Format("Jan 2006") + " to " + end.Format("Jan 2006")}},
 		{"size", stage{title: "Size", detail: fmt.Sprintf("%d × %d", size.Width, size.Height)}},
-		{"speed", stage{title: "Speed", detail: a.speed + ", " + clock(a.length(m.lead))}},
+		{"speed", stage{title: "Speed", detail: speed}},
 		{"name", stage{title: "Name and start"}},
 	}
 	var stages []stage
