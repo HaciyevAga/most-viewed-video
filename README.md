@@ -45,15 +45,21 @@ offer only older ones; the script then says which one to get from its website.
 
 ## Change more
 
-The app writes your answers to `runs/NAME.toml`. Any setting of `config.toml` can be
-added there, for example:
+Choose "Change settings" after the test clip, or go on with an earlier video and choose
+"Change its settings first".
+The app lists all settings, checks what you type and saves it in `runs/NAME.toml`, so each video
+has its own. Your name and contact go to `local.toml` and count for all videos.
 
-```toml
-[data]
-top_n = 15          # articles on the map
-keyframe_days = 7   # days from one ranking to the next
-window_days = 7     # views are added up over this many days
+The same without the app:
+
 ```
+python3 settings.py runs/NAME.toml                    # show all settings
+python3 settings.py runs/NAME.toml 15 data top_n      # 15 articles on the map
+```
+
+You can also edit `runs/NAME.toml` yourself. The app keeps only the comments at the top of it.
+The language and name of a video stay as they are; make a new video for another language.
+Topic rules are not in the list, edit them in the language file.
 
 Widths below 1080 are not supported, because the texts would overlap.
 

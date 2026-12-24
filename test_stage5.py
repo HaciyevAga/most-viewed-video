@@ -105,4 +105,12 @@ with tempfile.TemporaryDirectory(dir=images.HERE) as tmp:
     video = tmp / "out/v.mp4"
     render.join(made, video)
     assert render.check_video(cfg, timeline, folder, draw, video, samples=4) == []
+
+    # Parts are kept until a setting changes that the version does not know.
+    render.drop_outdated_parts(cfg, folder)
+    render.drop_outdated_parts(cfg, folder)
+    assert all(path.exists() for path in made)
+    cfg["video"]["crf"] += 1
+    render.drop_outdated_parts(cfg, folder)
+    assert not any(path.exists() for path in made)
 print("ok")

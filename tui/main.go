@@ -33,6 +33,7 @@ type screen int
 
 const (
 	asking screen = iota
+	changing
 	working
 	reviewing
 	finished
@@ -59,6 +60,12 @@ type model struct {
 	lines     []string
 	estimate  string
 	choice    string
+	settings  []setting
+	pick      int  // the chosen setting, below 0 for none
+	editing   bool // its value is asked, not which one
+	value     string
+	changed   bool // since the last start
+	reviewed  bool // the test clip is there
 	problem   string
 	stopped   bool
 	back      bool // the last key was shift+tab
@@ -146,20 +153,92 @@ func (m *model) questions() *huh.Form {
 					}
 					return checkName(s)
 				})),
-			huh.NewConfirm().Title("Start?").Affirmative("Yes, start").Negative("Cancel").Value(&a.begin),
+			huh.NewSelect[string]().Title("Start?").Options(
+				huh.NewOption("▶  Start", "start"),
+				huh.NewOption("■  Cancel", "cancel")).Value(&a.begin),
 		).WithHideFunc(isOld),
+		huh.NewGroup(huh.NewSelect[string]().TitleFunc(func() string { return a.run }, &a.run).Options(
+			huh.NewOption("▶  Go on", "start"),
+			huh.NewOption("⚙  Change its settings first", "change"),
+			huh.NewOption("■  Cancel", "cancel")).Value(&a.begin)).WithHideFunc(func() bool { return !isOld() }),
 	}
 	return m.styled(huh.NewForm(groups...))
 }
 
 func (m *model) review() *huh.Form {
 	return m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[string]().Title("Happy with the photos and the test clip?").
-		Description(m.estimate + "\nThe files are in " + m.out).Value(&m.choice).Options(
+		Description(m.estimate+"\nThe files are in "+m.out).Value(&m.choice).Options(
 		huh.NewOption("▶  Make the full video", "make"),
 		huh.NewOption("   Look at the photos", "photos"),
 		huh.NewOption("   Play the test clip", "clip"),
 		huh.NewOption("   See the list of topics", "topics"),
-		huh.NewOption("■  Stop here, to change something first", "stop")))))
+		huh.NewOption("⚙  Change settings", "change"),
+		huh.NewOption("■  Stop here, to correct photos or topics first", "stop")))))
+}
+
+// change shows the list of all settings.
+func (m *model) change() tea.Cmd {
+	var err error
+	if m.settings, err = readSettings(m.name); err != nil {
+		return m.fail(err.Error())
+	}
+	done := "✔  Done, start"
+	if m.reviewed && !m.changed {
+		done = "✔  Done"
+	}
+	options := []huh.Option[int]{huh.NewOption(done, -1)}
+	for i, s := range m.settings {
+		line := []rune(fmt.Sprintf("%-30s %s", s.name(), s.Value))
+		if room := max(20, min(68, m.width-12)); len(line) > room {
+			line = append(line[:room-1], '…')
+		}
+		options = append(options, huh.NewOption(string(line), i))
+	}
+	m.screen, m.editing = changing, false
+	m.form = m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[int]().Title("Which setting?").
+		Description("Press / to search. Each change is saved at once in " + runFile(m.name) + ".").
+		Options(options...).Height(max(6, min(20, m.height-10))).Value(&m.pick))))
+	return m.form.Init()
+}
+
+// edit asks for the value of the chosen setting.
+func (m *model) edit(problem string) tea.Cmd {
+	s := m.settings[m.pick]
+	about := []string{"Leave it as it is to go back."}
+	if s.Personal {
+		about = append([]string{"Saved in local.toml, for all your videos."}, about...)
+	}
+	if s.Note != "" {
+		about = append([]string{s.Note}, about...)
+	}
+	if problem != "" {
+		about = append([]string{bad.Render("Not saved: " + problem)}, about...)
+	}
+	m.editing = true
+	m.form = m.styled(huh.NewForm(huh.NewGroup(huh.NewInput().Title(s.name()).
+		Description(strings.Join(about, "\n")).Value(&m.value))))
+	return m.form.Init()
+}
+
+// chosen goes on after a setting was picked, or its value typed.
+func (m *model) chosen() tea.Cmd {
+	switch {
+	case m.editing:
+		if s := m.settings[m.pick]; m.value != s.Value {
+			if err := changeSetting(m.name, s, m.value); err != nil {
+				return m.edit(err.Error())
+			}
+			m.changed = true
+		}
+		return m.change()
+	case m.pick >= 0:
+		m.value = m.settings[m.pick].Value
+		return m.edit("")
+	case m.reviewed && !m.changed:
+		m.screen, m.form = reviewing, m.review()
+		return m.form.Init()
+	}
+	return m.begin(m.name)
 }
 
 func (m *model) styled(f *huh.Form) *huh.Form {
@@ -210,7 +289,8 @@ func (m *model) begin(name string) tea.Cmd {
 	}
 	m.name = name
 	m.steps, m.full = steps(name)
-	m.screen, m.at = working, 0
+	m.screen, m.at, m.took = working, 0, nil
+	m.changed, m.reviewed = false, false
 	return tea.Batch(m.next(), m.spin.Tick)
 }
 
@@ -289,12 +369,12 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			return m, nil
 		}
 		openFile(m.sheet())
-		m.choice = "make"
+		m.choice, m.reviewed = "make", true
 		m.screen, m.form = reviewing, m.review()
 		return m, m.form.Init()
 	}
 
-	if m.screen != asking && m.screen != reviewing {
+	if m.screen != asking && m.screen != changing && m.screen != reviewing {
 		return m, nil
 	}
 	next, cmd := m.form.Update(msg)
@@ -308,10 +388,16 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 	if m.screen == asking {
 		return m, m.answered()
 	}
+	if m.screen == changing {
+		return m, m.chosen()
+	}
 	switch m.choice {
 	case "make":
 		m.screen, m.steps = working, append(m.steps, m.full)
 		return m, tea.Batch(m.next(), m.spin.Tick)
+	case "change":
+		m.pick = -1
+		return m, m.change()
 	case "stop":
 		m.stopped = true
 		return m, tea.Quit
@@ -327,7 +413,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 }
 
 func (m *model) answered() tea.Cmd {
-	if m.a.run == "" && !m.a.begin {
+	if m.a.begin == "cancel" {
 		return tea.Quit
 	}
 	if m.a.mail != "" {
@@ -335,16 +421,21 @@ func (m *model) answered() tea.Cmd {
 			return m.fail(err.Error())
 		}
 	}
-	if m.a.run != "" {
-		return m.begin(m.a.run)
+	name := m.a.run
+	if name == "" {
+		if name = m.a.name; name == "" {
+			name = m.a.defaultName(m.lead)
+		}
+		m.a.name = name
+		if err := m.a.save(m.lead); err != nil {
+			return m.fail(err.Error())
+		}
 	}
-	if m.a.name == "" {
-		m.a.name = m.a.defaultName(m.lead)
+	if m.a.begin == "change" {
+		m.name, m.pick = name, -1
+		return m.change()
 	}
-	if err := m.a.save(m.lead); err != nil {
-		return m.fail(err.Error())
-	}
-	return m.begin(m.a.name)
+	return m.begin(name)
 }
 
 // The title with a small map in the colours of the video.
@@ -397,6 +488,8 @@ func (m *model) View() tea.View {
 	switch m.screen {
 	case asking:
 		body = m.form.View()
+	case changing:
+		body = strong.Render(m.name) + "\n\n" + m.form.View()
 	case reviewing:
 		body = m.checklist() + "\n" + m.form.View()
 	case working:
@@ -407,7 +500,7 @@ func (m *model) View() tea.View {
 			"\n\n" + quiet.Render("o open the video · q quit")
 	case failed:
 		end := ""
-		if m.name != "" {
+		if m.name != "" && len(m.steps) > 0 {
 			body = m.checklist() + "\n"
 			if runtime.GOOS == "linux" && m.steps[m.at].title == drawing {
 				end = "\n\nIf the browser did not start: npx playwright install-deps chromium-headless-shell"
@@ -443,7 +536,7 @@ func main() {
 	if _, err := readLocal(); err != nil {
 		quit("Please correct local.toml, or delete it to be asked again.\n" + err.Error())
 	}
-	m := &model{a: &answers{begin: true}, lead: lead,
+	m := &model{a: &answers{begin: "start"}, lead: lead,
 		bar:  bar.New(bar.WithColors(lipgloss.Color("#7B3FB5"), lipgloss.Color("#E85D9E"))),
 		spin: spinner.New(spinner.WithSpinner(spinner.Dot), spinner.WithStyle(accent))}
 	if len(os.Args) > 1 {

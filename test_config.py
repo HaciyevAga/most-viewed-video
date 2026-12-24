@@ -6,6 +6,7 @@ from datetime import date
 from pathlib import Path
 
 import config
+import settings
 import stage1_data
 
 HERE = Path(__file__).resolve().parent
@@ -27,6 +28,46 @@ with tempfile.TemporaryDirectory() as tmp:
     assert (cfg["text"]["handle"], cfg["text"]["top"]) == ("@me", "Top 5 articles")
     # Two videos never share an output folder, but they share the downloads.
     assert cfg["output_dir"] == tmp / "output/wikimedia/fr/one" and cfg["cache_dir"] == tmp / "cache/wikimedia/fr"
+
+    # Changing settings: everything else stays, and what local.toml has is changed there.
+    path.write_text("# mine\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
+    before = config.load(path)
+    for key, text in {("data", "top_n"): "15", ("data", "end"): "2024-04-01", ("text", "top"): 'The "5" ə',
+                      ("topics", "colors", "World"): "#000001", ("text", "handle"): "@you",
+                      ("bots", "exclude"): '["A_b"]', ("wikimedia", "user_agent"): "x (y)"}.items():
+        settings.change(path, text, key)
+    after = config.load(path)
+    assert (after["data"]["top_n"], after["data"]["end"], after["text"]["top"]) == (15, date(2024, 4, 1), 'The "5" ə')
+    assert after["bots"]["exclude"] == ["A_b"] and after["topics"]["colors"]["World"] == "#000001"
+    # The order of the topics is the order in the video.
+    assert list(after["topics"]["colors"]) == list(before["topics"]["colors"])
+    assert after["topic_rules"] == before["topic_rules"] and after["video"] == before["video"]
+    assert path.read_text(encoding="utf-8").startswith('# mine\nbase = "../languages/en.toml"\n')
+    local = (tmp / "local.toml").read_text(encoding="utf-8")
+    assert "@you" in local and "x (y)" in local and "@you" not in path.read_text(encoding="utf-8")
+    shown = {tuple(s["path"]): s for s in settings.show(path)}
+    assert shown["data", "top_n"]["value"] == "15" and shown["text", "handle"]["personal"]
+    assert shown["images", "width"]["note"] == "of the downloaded images (px)" and ("data", "language") not in shown
+
+    # A wrong value changes nothing.
+    saved = path.read_bytes()
+    for key, text in [(("data", "top_n"), "many"), (("data", "top_n"), "0"), (("data", "top_n"), "1.5"),
+                      (("data", "start"), "2025-01-01"), (("data", "start"), "today"), (("video", "width"), "1000"),
+                      (("video", "height"), "1351"), (("text", "months"), '["one"]'), (("text", "title"), "[1, 2]"),
+                      (("topics", "fallback"), "No such topic"), (("topics", "colors", "World"), "blue"),
+                      (("images", "free"), "['(']"), (("data", "language"), "az"), (("data", "nothing"), "1")]:
+        try:
+            settings.change(path, text, key)
+        except ValueError:
+            assert path.read_bytes() == saved, key
+        else:
+            raise AssertionError(f"accepted: {key} = {text}")
+    try:
+        settings.change(tmp / "config.toml", "9", ("data", "top_n"))
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("config.toml was changed")
 
     # Every language file has all texts, and only topics that have a colour.
     for file in [tmp / "config.toml", *(tmp / "languages").glob("*.toml")]:

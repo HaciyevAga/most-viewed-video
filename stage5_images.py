@@ -98,7 +98,8 @@ def run(cfg, adapter=None):
             own[item_id] = cfg["image_corrections"].parent / fix["image"]
         elif fix["image"]:
             names[item_id] = [fix["image"].removeprefix("File:").replace("_", " ")]
-    info = cached(items_cache / "image_info.json", sorted({n for ns in names.values() for n in ns}),
+    # The addresses in it are for one width.
+    info = cached(items_cache / f"image_info_{cfg['images']['width']}.json", sorted({n for ns in names.values() for n in ns}),
                   lambda b: adapter.image_info(b, cfg))
 
     # 2. Download, one at a time. A file that is there is complete.
