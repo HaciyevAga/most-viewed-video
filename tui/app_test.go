@@ -111,6 +111,61 @@ print(json.dumps(config.load(sys.argv[1]), default=str))`, runFile(a.name)).Comb
 	}
 }
 
+// A country video: only possible dates, the texts of the country, and nothing left of a language.
+func TestCountry(t *testing.T) {
+	project(t)
+	for _, period := range []string{"all", "2020"} {
+		a := &answers{what: "country", country: "GB", language: "az", period: period, speed: "Calm"}
+		if a.name = a.defaultName(96); !strings.HasPrefix(a.name, "en-GB-2021-04-07-") {
+			t.Error(a.name)
+		}
+		if a.what = "language"; a.wiki() != "az" || a.place().Code != "" || strings.Contains(a.defaultName(96), "GB") {
+			t.Error("something of the country is left:", a.defaultName(96))
+		}
+		a.what = "country"
+		if err := a.save(96); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command("python3", "-c", `import sys, config
+c = config.load(sys.argv[1])
+print(c["output_dir"], c["data"]["country"], c["data"]["language"], c["data"]["download_start"], c["text"]["title"][1], c["text"]["note"], sep="|")`,
+			runFile(a.name)).CombinedOutput()
+		if err != nil {
+			t.Fatal(string(out))
+		}
+		got := strings.Split(strings.TrimSpace(string(out)), "|")
+		dir, _, err := outputDir(a.name)
+		if err != nil || !strings.HasSuffix(got[0], dir) || !strings.Contains(dir, "en-GB") {
+			t.Errorf("the app looks in %s, the stages write to %s", dir, got[0])
+		}
+		if want := []string{"GB", "en", "2021-01-01", "the United Kingdom, {date}"}; !slices.Equal(got[1:5], want) ||
+			!strings.HasPrefix(got[5], "English Wikipedia, readers in the United Kingdom.") {
+			t.Error(got)
+		}
+	}
+}
+
+// The app and the adapter have the same countries.
+func TestCountries(t *testing.T) {
+	t.Chdir("..")
+	out, err := exec.Command("python3", "-c", "import json\nfrom sources import wikimedia\nprint(json.dumps(wikimedia.COUNTRIES))").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var there map[string]string
+	if err := json.Unmarshal(out, &there); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range countries() {
+		if there[c.Code] != c.Language || c.Name == "" || c.Within == "" || languageName(c.Language) == c.Language {
+			t.Errorf("%+v", c)
+		}
+	}
+	if len(there) != len(countries()) {
+		t.Error(there)
+	}
+}
+
 func TestLanguages(t *testing.T) {
 	t.Chdir("..")
 	seen := map[string]bool{}
@@ -270,12 +325,19 @@ func TestBack(t *testing.T) {
 	p := tea.NewProgram(w, tea.WithInput(nil), tea.WithoutRenderer(), tea.WithWindowSize(90, 40))
 	ended := make(chan error, 1)
 	go func() { _, err := p.Run(); ended <- err }()
-	w.shows(t, "Which Wikipedia?")
+	w.shows(t, "What should the video show?", "> A language")
 	for _, s := range []struct {
 		key  tea.Msg
 		want []string
 	}{
-		{enter, []string{"Which time?", "> The last 12"}},
+		{down, []string{"> A country"}},
+		{enter, []string{"Which country?", "> France", "View counts are rounded"}},
+		{enter, []string{"Which time?", "since 7 April 2021"}},
+		{back, []string{"Which country?"}},
+		{back, []string{"What should the video show?", "> A country"}},
+		{down, []string{"> A language"}},
+		{enter, []string{"Which Wikipedia?"}},
+		{enter, []string{"Which time?", "> The last 12", "since 5 October 2015"}},
 		{down, []string{"> Since 2020"}},
 		{down, []string{"> Everything"}},
 		{down, []string{"> Choose the dates"}},

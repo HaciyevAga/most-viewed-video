@@ -142,7 +142,7 @@ def main():
         print(f"Part {number + 1} of {len(parts)}", flush=True)
         paths.append(make_part(cfg, folder, draw, number, start, end))
         print(f"Part {number + 1} of {len(parts)} done: {time.time() - begun:.0f} s", flush=True)
-    video = out / f"{cfg['data']['source']}_{cfg['data']['language']}_{days[0]}_{days[-1]}.mp4"
+    video = out / f"{cfg['data']['source']}_{cfg['data']['place']}_{days[0]}_{days[-1]}.mp4"
     join(paths, video)
     problems = check_video(cfg, timeline, folder, draw, video)
     for problem in problems:

@@ -1,4 +1,4 @@
-"""Wikimedia adapter: the 1000 most viewed pages of one Wikipedia per day."""
+"""Wikimedia adapter: the 1000 most viewed pages per day, of one Wikipedia or of one country."""
 import html
 import http.client
 import json
@@ -11,10 +11,16 @@ from datetime import date
 
 URL = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/top/"
        "{lang}.wikipedia/all-access/{day:%Y/%m/%d}")
+COUNTRY_URL = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/top-per-country/"
+               "{country}/all-access/{day:%Y/%m/%d}")
 ARTICLE_URL = ("https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/"
                "{lang}.wikipedia/desktop/user/{title}/daily/{first:%Y%m%d}/{last:%Y%m%d}")
 TRIES = 6
 FIRST_DAY = date(2015, 7, 1)   # there are no page views before
+FIRST_COUNTRY_DAY = date(2021, 1, 1)
+# The countries that have enough articles every day, and their Wikipedia. Wikimedia leaves out
+# pages with less than about 1000 views a day. The app has the same list in tui/countries.json.
+COUNTRIES = {"DE": "de", "FR": "fr", "GB": "en", "IN": "en", "IT": "it", "US": "en"}
 
 
 def _request(url, cfg, form=None):
@@ -47,15 +53,31 @@ def _request(url, cfg, form=None):
     raise RuntimeError(f"{url}: gave up after {TRIES} tries: {problem}")
 
 
+def first_day(cfg):
+    """The first day with data. Refuses a country that is not possible."""
+    language, country = cfg["data"]["language"], cfg["data"]["country"]
+    if not country:
+        return FIRST_DAY
+    if COUNTRIES.get(country) != language:
+        raise SystemExit(f"There are no views for country {country} with language {language}. Possible are: "
+                         + ", ".join(f"{c} with {l}" for c, l in COUNTRIES.items()))
+    return FIRST_COUNTRY_DAY
+
+
 def fetch_day(day, cfg):
     """Return the raw response, or None if Wikimedia has no data for the day."""
+    if country := cfg["data"]["country"]:
+        return _request(COUNTRY_URL.format(country=country, day=day), cfg)
     return _request(URL.format(lang=cfg["data"]["language"], day=day), cfg)
 
 
 def parse_day(raw):
     # The API gives titles only, no page ids, so the title is the id.
-    return [(a["article"], a["article"].replace("_", " "), a["views"])
-            for a in json.loads(raw)["items"][0]["articles"]]
+    # The list of a country has the pages of all projects, and rounded views.
+    day = json.loads(raw)["items"][0]
+    project = f"{COUNTRIES[day['country']]}.wikipedia" if "country" in day else None
+    return [(a["article"], a["article"].replace("_", " "), a["views_ceil"] if project else a["views"])
+            for a in day["articles"] if not project or a["project"] == project]
 
 
 # Stage 2: what the items are.

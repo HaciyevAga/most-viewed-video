@@ -78,7 +78,7 @@ func (m *model) unlessBack(check func(string) error) func(string) error {
 
 func (m *model) questions() *huh.Form {
 	a, lead := m.a, m.lead
-	first, last := firstStart(lead), yesterday()
+	last := yesterday()
 	isOld := func() bool { return a.run != "" }
 
 	runs := []huh.Option[string]{huh.NewOption("✦  Make a new video", "")}
@@ -92,6 +92,17 @@ func (m *model) questions() *huh.Form {
 			text += " · " + l.English
 		}
 		langs = append(langs, huh.NewOption(text+"  ("+l.Code+")", l.Code))
+	}
+	var lands []huh.Option[string]
+	for _, c := range countries() {
+		lands = append(lands, huh.NewOption(fmt.Sprintf("%-16s %s Wikipedia", c.Name, languageName(c.Language)), c.Code))
+	}
+	isCountry := func() bool { return a.what == "country" }
+	periods := func(first time.Time, more ...huh.Option[string]) *huh.Select[string] {
+		options := append([]huh.Option[string]{huh.NewOption("The last 12 months", "year")}, more...)
+		return huh.NewSelect[string]().Key("time").Title("Which time?").Value(&a.period).Options(append(options,
+			huh.NewOption("Everything, since "+first.Format("2 January 2006"), "all"),
+			huh.NewOption("Choose the dates…", "custom"))...)
 	}
 	var shapes []huh.Option[int]
 	for i, s := range sizes {
@@ -110,19 +121,24 @@ func (m *model) questions() *huh.Form {
 	).WithHideFunc(func() bool { return knowsPerson() })
 	period := func() string { return a.period }
 	groups := []*huh.Group{home, person,
-		huh.NewGroup(m.langs).WithHideFunc(isOld),
-		huh.NewGroup(huh.NewSelect[string]().Key("time").Title("Which time?").Value(&a.period).Options(
-			huh.NewOption("The last 12 months", "year"),
-			huh.NewOption("Since 2020", "2020"),
-			huh.NewOption("Everything, since "+first.Format("2 January 2006"), "all"),
-			huh.NewOption("Choose the dates…", "custom"))).WithHideFunc(isOld),
+		huh.NewGroup(huh.NewSelect[string]().Key("what").Title("What should the video show?").Value(&a.what).Options(
+			huh.NewOption(fmt.Sprintf("A language   %d Wikipedias, readers everywhere", len(langs)), "language"),
+			huh.NewOption(fmt.Sprintf("A country    %d countries, readers there only", len(lands)), "country"))).WithHideFunc(isOld),
+		huh.NewGroup(m.langs).WithHideFunc(func() bool { return isOld() || isCountry() }),
+		huh.NewGroup(huh.NewSelect[string]().Key("where").Title("Which country?").Options(lands...).Value(&a.country).
+			Description("Few countries: Wikimedia hides pages with few readers. View counts are rounded.")).
+			WithHideFunc(func() bool { return isOld() || !isCountry() }),
+		huh.NewGroup(periods((&answers{}).first(lead), huh.NewOption("Since 2020", "2020"))).
+			WithHideFunc(func() bool { return isOld() || isCountry() }),
+		huh.NewGroup(periods((&answers{what: "country"}).first(lead))).
+			WithHideFunc(func() bool { return isOld() || !isCountry() }),
 		huh.NewGroup(
 			huh.NewInput().Key("time").Title("First day").Placeholder("2024-01-01").Value(&a.start).
-				Validate(m.unlessBack(func(s string) error { return checkDay(s, first, last.AddDate(0, 0, -14)) })),
+				Validate(m.unlessBack(func(s string) error { return checkDay(s, a.first(lead), last.AddDate(0, 0, -14)) })),
 			huh.NewInput().Key("time").Title("Last day").Placeholder(iso(last)).Value(&a.end).Validate(m.unlessBack(func(s string) error {
 				from, err := time.Parse(time.DateOnly, a.start)
 				if err != nil {
-					from = first
+					from = a.first(lead)
 				}
 				return checkDay(s, from.AddDate(0, 0, 14), last)
 			})),
@@ -135,7 +151,7 @@ func (m *model) questions() *huh.Form {
 				options = append(options, huh.NewOption(fmt.Sprintf("%-8s %s", s.Name, clock(secondsFor(s.Seconds, from, to))), s.Name))
 			}
 			return append(options, huh.NewOption("Choose the length…", "custom"))
-		}, []*string{&a.period, &a.start, &a.end})).WithHideFunc(isOld),
+		}, []*string{&a.what, &a.period, &a.start, &a.end})).WithHideFunc(isOld),
 		huh.NewGroup(huh.NewInput().Key("speed").Title("Length in seconds").Value(&a.seconds).Validate(m.unlessBack(checkSeconds))).
 			WithHideFunc(func() bool { return isOld() || a.speed != "custom" }),
 		huh.NewGroup(
@@ -477,11 +493,16 @@ func (m *model) questionStages() []stage {
 	a, field, at := m.a, m.form.GetFocusedField(), -1
 	start, end := a.dates(m.lead)
 	size := sizes[a.size]
+	where := languageName(a.language)
+	if c := a.place(); c.Code != "" {
+		where = c.Name
+	}
 	all := []struct {
 		key string
 		stage
 	}{
-		{"where", stage{title: "Wikipedia", detail: languageName(a.language)}},
+		{"what", stage{title: "What", detail: "a " + a.what}},
+		{"where", stage{title: "Where", detail: where}},
 		{"time", stage{title: "Time", detail: start.Format("Jan 2006") + " to " + end.Format("Jan 2006")}},
 		{"size", stage{title: "Size", detail: fmt.Sprintf("%d × %d", size.Width, size.Height)}},
 		{"speed", stage{title: "Speed", detail: a.speed + ", " + clock(a.length(m.lead))}},

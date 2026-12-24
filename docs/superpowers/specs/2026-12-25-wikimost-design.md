@@ -22,9 +22,10 @@ The three parts are built and committed in this order. Each one works without th
 
 ## 1. Name
 
-- Changes: title in the app and of its window, README, CLAUDE.md, `.bin/wikimost`, the Go module,
-  the name in `package.json`, and the name sent to Wikimedia for new users (`wikimost/0.1`).
-- Stays: `./make-video.sh`, the folders, and the contact line already saved in `local.toml`.
+- Changes: title in the app and of its window, README, CLAUDE.md, `.bin/wikimost`, the Go module
+  and the name sent to Wikimedia for new users (`wikimost/0.1`).
+- Stays: `./make-video.sh`, `package.json` (a change of `package-lock.json` would make all videos
+  be drawn again), the folders, and the contact line already saved in `local.toml`.
 - The README says that Wikimost is not affiliated with the Wikimedia Foundation.
 - The GitHub repository is renamed to `wikimost` only after the owner says yes to that step.
 
@@ -90,7 +91,7 @@ has the data, but the fonts lack its letters. Azerbaijan and Turkey have no data
   videos of a language. The name of the video file has `de-DE` too.
 - Corrections of a language count for its countries too.
 - On screen: "Most read articles in Germany, {date}". The note says: German Wikipedia only,
-  readers in Germany, counts rounded. The text is English unless the language has its own file.
+  readers in Germany, counts rounded. The text is English.
 - The disclosure in the app: "Few countries: Wikimedia hides pages with few readers. View counts
   are rounded."
 

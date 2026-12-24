@@ -29,6 +29,26 @@ with tempfile.TemporaryDirectory() as tmp:
     # Two videos never share an output folder, but they share the downloads.
     assert cfg["output_dir"] == tmp / "output/wikimedia/fr/one" and cfg["cache_dir"] == tmp / "cache/wikimedia/fr"
 
+    # A country has folders of its own, but the corrections of its language.
+    land = tmp / "runs/land.toml"
+    land.write_text('base = "../languages/en.toml"\n[data]\nlanguage = "de"\ncountry = "DE"\nname = "land"\n'
+                    'start = 2021-04-07\nend = 2021-05-01\n', encoding="utf-8")
+    cfg = config.load(land)
+    assert cfg["output_dir"] == tmp / "output/wikimedia/de-DE/land" and cfg["cache_dir"] == tmp / "cache/wikimedia/de-DE"
+    assert cfg["corrections"].name == "de.csv" and cfg["data"]["download_start"] == date(2021, 1, 1)
+    land.write_text(land.read_text(encoding="utf-8").replace("2021-04-07", "2021-04-06"), encoding="utf-8")
+    try:
+        stage1_data.run(config.load(land))
+        raise AssertionError("a start before the first data of a country was accepted")
+    except SystemExit as error:
+        assert "2021-04-07 or later" in str(error)
+    land.write_text(land.read_text(encoding="utf-8").replace('"DE"', '"../x"'), encoding="utf-8")
+    try:
+        config.load(land)
+        raise AssertionError("a wrong country was accepted")
+    except ValueError:
+        pass
+
     # Changing settings: everything else stays, and what local.toml has is changed there.
     path.write_text("# mine\n" + path.read_text(encoding="utf-8"), encoding="utf-8")
     before = config.load(path)
@@ -57,7 +77,8 @@ with tempfile.TemporaryDirectory() as tmp:
                       (("data", "start"), "2025-01-01"), (("data", "start"), "today"), (("video", "width"), "1000"),
                       (("video", "height"), "1351"), (("text", "months"), '["one"]'), (("text", "title"), "[1, 2]"),
                       (("topics", "fallback"), "No such topic"), (("topics", "colors", "World"), "blue"),
-                      (("images", "free"), "['(']"), (("fonts", "text"), "Comic Sans"), (("data", "language"), "az"), (("data", "nothing"), "1")]:
+                      (("images", "free"), "['(']"), (("fonts", "text"), "Comic Sans"), (("data", "language"), "az"), (("data", "country"), "DE"),
+                      (("data", "nothing"), "1")]:
         try:
             settings.change(path, text, key)
         except ValueError:

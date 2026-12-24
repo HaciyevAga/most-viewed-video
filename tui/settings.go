@@ -26,6 +26,12 @@ var languagesJSON []byte
 
 type language struct{ Code, Name, English string }
 
+//go:embed countries.json
+var countriesJSON []byte
+
+// country is one that sources/wikimedia.py has too, with its main Wikipedia.
+type country struct{ Code, Name, Within, Language string }
+
 type size struct {
 	Width, Height int
 	Label         string
@@ -45,15 +51,43 @@ var speeds = []struct {
 }{{"Calm", 1.15}, {"Normal", 0.7}, {"Fast", 0.35}}
 
 type answers struct {
-	run, mail, handle, language, period, start, end string
-	size                                            int
-	speed, seconds, name                            string
-	begin                                           string // start, change or cancel
+	run, mail, handle    string
+	what                 string // "country" for the readers of one country
+	language, country    string
+	period, start, end   string
+	size                 int
+	speed, seconds, name string
+	begin                string // start, change or cancel
 }
 
-// The page views begin on 1 July 2015, and the trend needs the days before the start.
-func firstStart(leadDays int) time.Time {
-	return time.Date(2015, 7, 1, 0, 0, 0, 0, time.UTC).AddDate(0, 0, leadDays)
+// first is the first possible day of a video: the page views begin on 1 July 2015, those of
+// countries on 1 January 2021, and the trend needs the days before the start.
+func (a *answers) first(leadDays int) time.Time {
+	begin := time.Date(2015, 7, 1, 0, 0, 0, 0, time.UTC)
+	if a.what == "country" {
+		begin = time.Date(2021, 1, 1, 0, 0, 0, 0, time.UTC)
+	}
+	return begin.AddDate(0, 0, leadDays)
+}
+
+// place is the chosen country, or nothing for a language.
+func (a *answers) place() (chosen country) {
+	if a.what == "country" {
+		for _, c := range countries() {
+			if c.Code == a.country {
+				return c
+			}
+		}
+	}
+	return
+}
+
+// wiki is the language of the Wikipedia of the video.
+func (a *answers) wiki() string {
+	if c := a.place(); c.Code != "" {
+		return c.Language
+	}
+	return a.language
 }
 
 func yesterday() time.Time { return time.Now().UTC().Truncate(day).Add(-day) }
@@ -62,6 +96,13 @@ func iso(t time.Time) string { return t.Format(time.DateOnly) }
 
 func languages() (all []language) {
 	if err := json.Unmarshal(languagesJSON, &all); err != nil {
+		panic(err)
+	}
+	return
+}
+
+func countries() (all []country) {
+	if err := json.Unmarshal(countriesJSON, &all); err != nil {
 		panic(err)
 	}
 	return
@@ -84,11 +125,14 @@ func (a *answers) dates(lead int) (start, end time.Time) {
 		start, _ = time.Parse(time.DateOnly, a.start)
 		end, _ = time.Parse(time.DateOnly, a.end)
 	case "all":
-		start = firstStart(lead)
+		start = a.first(lead)
 	case "2020":
 		start = time.Date(2020, 1, 1, 0, 0, 0, 0, time.UTC)
 	default:
 		start = end.AddDate(-1, 0, 1)
+	}
+	if first := a.first(lead); start.Before(first) && a.period != "custom" {
+		start = first // "since 2020" was chosen for a language, and then a country
 	}
 	return
 }
@@ -113,13 +157,21 @@ func (a *answers) length(lead int) int {
 
 func (a *answers) defaultName(lead int) string {
 	start, end := a.dates(lead)
-	name := fmt.Sprintf("%s-%s-%s", a.language, iso(start), iso(end))
+	name := fmt.Sprintf("%s-%s-%s", folder(a.wiki(), a.place().Code), iso(start), iso(end))
 	for n, free := 2, name; ; n++ {
 		if checkName(free) == nil {
 			return free
 		}
 		free = fmt.Sprintf("%s-%d", name, n)
 	}
+}
+
+// folder is the name that config.py gives to the downloads of a language or country.
+func folder(language, country string) string {
+	if country == "" {
+		return language
+	}
+	return language + "-" + country
 }
 
 func runFile(name string) string { return filepath.Join("runs", name+".toml") }
@@ -183,13 +235,26 @@ func base(code string) (string, bool) {
 
 func (a *answers) save(lead int) error {
 	start, end := a.dates(lead)
-	below, own := base(a.language)
+	below, own := base(a.wiki())
+	place := a.place()
+	if place.Code != "" {
+		below = "languages/en.toml" // the texts about a country are only here, in English
+	}
 	s := sizes[a.size]
 	var b strings.Builder
 	fmt.Fprintf(&b, "# Any setting of config.toml can be added here.\nbase = %s\n\n", quote("../"+below))
-	fmt.Fprintf(&b, "[data]\nlanguage = %s\nname = %s\nstart = %s\nend = %s\n\n", quote(a.language), quote(a.name), iso(start), iso(end))
+	fmt.Fprintf(&b, "[data]\nlanguage = %s\n", quote(a.wiki()))
+	if place.Code != "" {
+		fmt.Fprintf(&b, "country = %s\n", quote(place.Code))
+	}
+	fmt.Fprintf(&b, "name = %s\nstart = %s\nend = %s\n\n", quote(a.name), iso(start), iso(end))
 	fmt.Fprintf(&b, "[video]\nwidth = %d\nheight = %d\nduration_seconds = %d\n", s.Width, s.Height, a.length(lead))
-	if !own {
+	if place.Code != "" {
+		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles in\", %s]\nnote = %s\n", quote(place.Within+", {date}"),
+			quote(languageName(place.Language)+" Wikipedia, readers in "+place.Within+
+				". Articles only. Wikimedia rounds the views and leaves out pages with few readers. "+
+				"The chart shows the total of the last {window_days} days for each day."))
+	} else if !own {
 		fmt.Fprintf(&b, "\n[text]\ntitle = [\"Most read articles on\", %s]\n", quote(languageName(a.language)+" Wikipedia, {date}"))
 	}
 	if err := os.MkdirAll("runs", 0o755); err != nil {
@@ -306,12 +371,12 @@ func earlierRuns() (names []string) {
 // outputDir is the folder of a run.
 func outputDir(name string) (dir, code string, err error) {
 	var run struct {
-		Data struct{ Language, Name string }
+		Data struct{ Language, Country, Name string }
 	}
 	if _, err = toml.DecodeFile(runFile(name), &run); err != nil {
 		return
 	}
 	var cfg struct{ Data struct{ Source string } }
 	_, err = toml.DecodeFile("config.toml", &cfg)
-	return filepath.Join("output", cfg.Data.Source, run.Data.Language, run.Data.Name), run.Data.Language, err
+	return filepath.Join("output", cfg.Data.Source, folder(run.Data.Language, run.Data.Country), run.Data.Name), run.Data.Language, err
 }

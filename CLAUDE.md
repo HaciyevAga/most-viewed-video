@@ -11,7 +11,7 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 - Each data source is a separate adapter that outputs the same format:
   `date, item_id, title, views`. Later stages must not depend on Wikimedia.
 - Changing the dates downloads only the missing days.
-- Keep cache and output separate per source and language.
+- Keep cache and output separate per source and language, and country (`de-DE`).
 
 - Config files lie on top of each other: `config.toml` (all settings, Azerbaijani), then
   `languages/{language}.toml`, then `runs/{name}.toml` (each names the one below as `base`),
@@ -42,8 +42,11 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
   `Part 2 of 9` (`... done`). Keep such lines in long stages, and flush them.
 - All output of a run is also in `runs/NAME.log`.
 - `languages.json` has the Wikipedias whose name is in Latin letters, because the fonts have no
-  others. Views by country are not offered, the data is too thin: on 10 Dec 2026
-  15 of 39 countries had any, mostly under 30 pages.
+  others.
+- Countries: `[data] country` with the list `COUNTRIES` in `sources/wikimedia.py`, and the same in
+  `tui/countries.json` (a test compares them). Only countries with over 400 articles of their
+  Wikipedia on each of 14 sampled days from 2021 to 2026; Canada, Spain and Poland had 100 to 180,
+  most others under 100. The texts about a country are written by `save` in `settings.go`, in English.
 - Try the screens in a copy of the project folder, in tmux, not where finished videos are.
 
 ## Defaults
@@ -69,7 +72,8 @@ Each stage saves its output to disk. Do one stage at a time, then stop and repor
 
 - Run: `python3 stage1_data.py` (optional argument: another config file).
 - Test: `python3 test_stage1.py` (offline).
-- Wikimedia endpoint: `metrics/pageviews/top/{lang}.wikipedia/all-access/YYYY/MM/DD`.
+- Wikimedia endpoint: `metrics/pageviews/top/{lang}.wikipedia/all-access/YYYY/MM/DD`, for a country
+  `metrics/pageviews/top-per-country/{country}/all-access/YYYY/MM/DD`.
 - The User-Agent with a contact address comes from `local.toml`; one request at a time.
 - Each day is cached, a rerun resumes, and missing days are logged.
 - The download start is computed, never configured:
@@ -78,7 +82,7 @@ Each stage saves its output to disk. Do one stage at a time, then stop and repor
 - Cache: `cache/{source}/{language}/YYYY-MM-DD.json` (raw responses).
 - Output: `output/{source}/{language}/views.csv.gz` and `missing_days.csv`.
 - An adapter is `sources/{source}.py` with `fetch_day(day, cfg) -> bytes | None`
-  (None = the source has no data for that day) and
+  (None = the source has no data for that day), optionally `first_day(cfg)`, and
   `parse_day(raw) -> [(item_id, title, views), ...]`. Caching, resume, logging and
   the output file are shared, in `stage1_data.py`.
 

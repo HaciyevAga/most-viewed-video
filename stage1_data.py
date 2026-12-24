@@ -23,7 +23,7 @@ def replace_file(path, write, opener=open, mode="w", **kwargs):
 def run(cfg, adapter=None):
     data = cfg["data"]
     adapter = adapter or importlib.import_module(f"sources.{data['source']}")
-    earliest = getattr(adapter, "FIRST_DAY", None)
+    earliest = adapter.first_day(cfg) if hasattr(adapter, "first_day") else None
     if earliest and data["download_start"] < earliest:
         lead = data["start"] - data["download_start"]
         raise SystemExit(f"{data['source']} has data from {earliest} on, and the trend needs "

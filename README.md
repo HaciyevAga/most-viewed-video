@@ -3,7 +3,7 @@
 Makes an animated video of the most read Wikipedia articles over time: a moving map where
 each article is as large as its share of the views, with photos, topics, a trend chart and a top 5.
 
-You choose the Wikipedia, the dates, the length and the size.
+You choose the Wikipedia or the country, the dates, the length and the size.
 
 Wikimost is not affiliated with the Wikimedia Foundation. Wikipedia is its trademark.
 
@@ -38,6 +38,10 @@ offer only older ones; the script then says which one to get from its website.
   every request. It is stored only in `local.toml`, which git ignores.
 - **Dates.** The data starts on 1 July 2015. The trend needs the 96 days before the video, so the
   first possible start is 5 October 2015.
+- **Countries.** You can also show what one country reads: France, Germany, India, Italy, the
+  United Kingdom or the United States. Only the articles of its main Wikipedia count. There are
+  few countries because Wikimedia hides pages with few readers, about 1,000 views a day or less, and it
+  rounds the views. The first possible start is 7 April 2021, and the texts are in English.
 - **Time.** Each day of data is one download, and large Wikipedias have many articles to look
   up. The test tells you how long the full video will take.
 - **Alphabets.** The fonts have Latin letters only, so the app offers the 224 Wikipedias whose
@@ -60,7 +64,7 @@ python3 settings.py runs/NAME.toml 15 data top_n      # 15 articles on the map
 ```
 
 You can also edit `runs/NAME.toml` yourself. The app keeps only the comments at the top of it.
-The language and name of a video stay as they are; make a new video for another language.
+The language, country and name of a video stay as they are; make a new video for another one.
 Topic rules are not in the list, edit them in the language file.
 
 Widths below 1080 are not supported, because the texts would overlap.
