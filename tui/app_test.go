@@ -220,6 +220,14 @@ func TestChangeSettings(t *testing.T) {
 	if m.chosen(); m.editing || find("data · top_n").Value != "15" || !m.changed {
 		t.Error("the value was not saved")
 	}
+	find("fonts · title")
+	if m.chosen(); !strings.Contains(m.form.View(), "Playfair Display") {
+		t.Error("the fonts are not offered")
+	}
+	m.value = "Lora"
+	if m.chosen(); find("fonts · title").Value != "Lora" {
+		t.Error("the font was not saved")
+	}
 }
 
 // watched lets a test look at the form while the program runs.

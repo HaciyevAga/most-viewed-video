@@ -95,7 +95,7 @@ def frame_data(cfg, day, rows, trend, photos={}):
     return {
         "date": str(day),
         "width": cfg["video"]["width"], "height": cfg["video"]["height"],
-        "min_text": cfg["video"]["min_text"],
+        "min_text": cfg["video"]["min_text"], "fonts": cfg["fonts"],
         "text": {key: fill(cfg, value, day) for key, value in cfg["text"].items()},
         "widest_titles": widest_titles(cfg),
         "topics": cfg["topics"]["colors"],

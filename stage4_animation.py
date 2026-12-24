@@ -56,6 +56,7 @@ def make_timeline(cfg, top, trend_rows, photos={}):
     before = [frames[0] - timedelta(days=n) for n in range(data["trend_days"], 0, -1)]
     return {
         "width": video["width"], "height": video["height"], "min_text": video["min_text"],
+        "fonts": cfg["fonts"],
         "fps": video["fps"], "frames": round(video["fps"] * video["duration_seconds"]),
         "trend_days": data["trend_days"], "topics": cfg["topics"]["colors"],
         "text": {key: fill(cfg, value) for key, value in text.items() if key != "title"},

@@ -4,6 +4,7 @@ package main
 
 import (
 	"bufio"
+	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
@@ -24,7 +25,11 @@ type step struct {
 
 func steps(name string) (before []step, full step) {
 	run := runFile(name)
-	for _, p := range []string{"playwright", "@vladmandic/face-api"} {
+	var packages struct{ Dependencies map[string]string }
+	if text, err := os.ReadFile("package.json"); err == nil {
+		json.Unmarshal(text, &packages)
+	}
+	for p := range packages.Dependencies {
 		if _, err := os.Stat("node_modules/" + p); err != nil {
 			before = []step{{"Install packages", []string{"npm", "ci"}}}
 		}

@@ -1,13 +1,13 @@
 // What both renderers need: a page with our fonts loaded, and a check of those fonts.
 import { chromium } from "playwright";
 
-export async function openPage(width, height) {
+export async function openPage(width, height, fonts) {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height } });
   const errors = [];
   page.on("pageerror", error => { errors.push(String(error)); console.error(String(error)); });
   await page.goto(new URL("frame.html", import.meta.url).href);
-  await page.evaluate(() => Promise.all([...document.fonts].map(font => font.load())));
+  await page.evaluate(fonts => useFonts(fonts), fonts);
   const cdp = await page.context().newCDPSession(page);
   await cdp.send("DOM.enable");
   await cdp.send("CSS.enable");

@@ -142,6 +142,8 @@ How it works:
   opens `frame.html` in a headless browser, `frame.js` has `draw(data)` and `check()`.
 - All on-screen text, separators and the handle are `[text]` in the config; labels below
   `[video] min_text` are hidden.
+- The fonts are `[fonts]` in the config; `FONTS` in `config.py` lists the possible ones, each tested on
+  real frames. `useFonts()` in `frame.js` loads them before anything is measured.
 - The same date must give the same image: fixed seeds, fonts and browser pinned through
   npm. The first seed with all labels shown and areas within 1% wins.
 - `check()` runs on every frame. Overlaps, labels outside their cell and letters missing

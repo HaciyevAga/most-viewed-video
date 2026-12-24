@@ -76,6 +76,7 @@ def show(path):
     cfg, root, own = read(path)
     comments = notes(root / "config.toml")
     return [{"path": key, "value": value if isinstance(value, str) else toml(value),
+             "choices": config.FONTS.get(key[1], []) if key[0] == "fonts" else [],
              "note": comments.get(key, ""), "personal": is_personal(key, own)}
             for key, value in flat(cfg)]
 

@@ -34,10 +34,11 @@ with tempfile.TemporaryDirectory() as tmp:
     before = config.load(path)
     for key, text in {("data", "top_n"): "15", ("data", "end"): "2024-04-01", ("text", "top"): 'The "5" ə',
                       ("topics", "colors", "World"): "#000001", ("text", "handle"): "@you",
-                      ("bots", "exclude"): '["A_b"]', ("wikimedia", "user_agent"): "x (y)"}.items():
+                      ("bots", "exclude"): '["A_b"]', ("fonts", "title"): "Lora", ("wikimedia", "user_agent"): "x (y)"}.items():
         settings.change(path, text, key)
     after = config.load(path)
     assert (after["data"]["top_n"], after["data"]["end"], after["text"]["top"]) == (15, date(2024, 4, 1), 'The "5" ə')
+    assert after["fonts"] == {**before["fonts"], "title": "Lora"} and len(config.FONTS["title"]) > 1
     assert after["bots"]["exclude"] == ["A_b"] and after["topics"]["colors"]["World"] == "#000001"
     # The order of the topics is the order in the video.
     assert list(after["topics"]["colors"]) == list(before["topics"]["colors"])
@@ -47,6 +48,7 @@ with tempfile.TemporaryDirectory() as tmp:
     assert "@you" in local and "x (y)" in local and "@you" not in path.read_text(encoding="utf-8")
     shown = {tuple(s["path"]): s for s in settings.show(path)}
     assert shown["data", "top_n"]["value"] == "15" and shown["text", "handle"]["personal"]
+    assert shown["fonts", "text"]["choices"] == config.FONTS["text"] and not shown["data", "top_n"]["choices"]
     assert shown["images", "width"]["note"] == "of the downloaded images (px)" and ("data", "language") not in shown
 
     # A wrong value changes nothing.
@@ -55,7 +57,7 @@ with tempfile.TemporaryDirectory() as tmp:
                       (("data", "start"), "2025-01-01"), (("data", "start"), "today"), (("video", "width"), "1000"),
                       (("video", "height"), "1351"), (("text", "months"), '["one"]'), (("text", "title"), "[1, 2]"),
                       (("topics", "fallback"), "No such topic"), (("topics", "colors", "World"), "blue"),
-                      (("images", "free"), "['(']"), (("data", "language"), "az"), (("data", "nothing"), "1")]:
+                      (("images", "free"), "['(']"), (("fonts", "text"), "Comic Sans"), (("data", "language"), "az"), (("data", "nothing"), "1")]:
         try:
             settings.change(path, text, key)
         except ValueError:

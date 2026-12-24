@@ -97,6 +97,13 @@ item_id,image,focus_x,focus_y,author,licence,link,note
 Some_article,Better photo.jpg,0.5,0.2,,,,why
 ```
 
+### Fonts
+
+Choose them in the settings: `fonts · title` for the title and `fonts · text` for everything else.
+All are free (SIL Open Font License) and installed with the other packages. To add one, install its
+`@fontsource` package and add its name to `FONTS` in `config.py`. `python3 test_stage3.py` then
+shows whether its letters fit.
+
 ## How it works
 
 Each stage saves its result, so you can also run them one by one with a config file.
