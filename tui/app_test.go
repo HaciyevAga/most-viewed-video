@@ -184,3 +184,34 @@ func TestStartAndStop(t *testing.T) {
 		t.Error("still running")
 	}
 }
+
+// shift+tab must leave a field that is still empty.
+func TestBack(t *testing.T) {
+	project(t)
+	os.WriteFile("local.toml", []byte("[wikimedia]\nuser_agent = \"x\"\n"), 0o600)
+	enter, down, back := tea.KeyPressMsg{Code: tea.KeyEnter}, tea.KeyPressMsg{Code: tea.KeyDown}, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
+	for want, keys := range map[string][]tea.Msg{
+		"First day":         {enter, down, down, down, enter, enter}, // forward it is still checked
+		"Which time?":       {enter, down, down, down, enter, back},
+		"Length in seconds": {enter, enter, enter, down, down, down, enter, enter},
+		"How fast?":         {enter, enter, enter, down, down, down, enter, back},
+	} {
+		m := &model{a: &answers{begin: true}, lead: 96}
+		m.form = m.questions()
+		p := tea.NewProgram(m, tea.WithInput(nil), tea.WithoutRenderer(), tea.WithWindowSize(90, 40))
+		go func() {
+			for _, key := range keys {
+				time.Sleep(60 * time.Millisecond)
+				p.Send(key)
+			}
+			time.Sleep(60 * time.Millisecond)
+			p.Quit()
+		}()
+		if _, err := p.Run(); err != nil {
+			t.Fatal(err)
+		}
+		if got := m.form.View(); !strings.Contains(got, want) {
+			t.Errorf("%s was expected instead of\n%s", want, got)
+		}
+	}
+}

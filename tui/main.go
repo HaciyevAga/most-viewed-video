@@ -61,9 +61,21 @@ type model struct {
 	choice    string
 	problem   string
 	stopped   bool
+	back      bool // the last key was shift+tab
 }
 
 var program *tea.Program
+
+// unlessBack is a check that lets shift+tab leave an empty or wrong answer;
+// otherwise the form would not go back. It is checked again on the way forward.
+func (m *model) unlessBack(check func(string) error) func(string) error {
+	return func(s string) error {
+		if m.back {
+			return nil
+		}
+		return check(s)
+	}
+}
 
 func (m *model) questions() *huh.Form {
 	a, lead := m.a, m.lead
@@ -90,7 +102,7 @@ func (m *model) questions() *huh.Form {
 	home := huh.NewGroup(huh.NewSelect[string]().Title("What would you like to do?").Options(runs...).
 		Height(min(12, len(runs)+2)).Value(&a.run)).WithHideFunc(func() bool { return len(runs) == 1 })
 	person := huh.NewGroup(
-		huh.NewInput().Title("Your e-mail").Value(&a.mail).Validate(checkMail).
+		huh.NewInput().Title("Your e-mail").Value(&a.mail).Validate(m.unlessBack(checkMail)).
 			Description("Wikimedia wants a contact address and gets it with every request.\nIt is kept in local.toml on this computer."),
 		huh.NewInput().Title("Name or handle for the corner of the video").Description("Leave it empty for none.").Value(&a.handle),
 	).WithHideFunc(func() bool { return knowsPerson() })
@@ -105,14 +117,14 @@ func (m *model) questions() *huh.Form {
 			huh.NewOption("Choose the dates…", "custom"))).WithHideFunc(isOld),
 		huh.NewGroup(
 			huh.NewInput().Title("First day").Placeholder("2024-01-01").Value(&a.start).
-				Validate(func(s string) error { return checkDay(s, first, last.AddDate(0, 0, -14)) }),
-			huh.NewInput().Title("Last day").Placeholder(iso(last)).Value(&a.end).Validate(func(s string) error {
+				Validate(m.unlessBack(func(s string) error { return checkDay(s, first, last.AddDate(0, 0, -14)) })),
+			huh.NewInput().Title("Last day").Placeholder(iso(last)).Value(&a.end).Validate(m.unlessBack(func(s string) error {
 				from, err := time.Parse(time.DateOnly, a.start)
 				if err != nil {
 					from = first
 				}
 				return checkDay(s, from.AddDate(0, 0, 14), last)
-			}),
+			})),
 		).WithHideFunc(func() bool { return isOld() || period() != "custom" }),
 		huh.NewGroup(huh.NewSelect[int]().Title("Which size?").Options(shapes...).Value(&a.size)).WithHideFunc(isOld),
 		huh.NewGroup(huh.NewSelect[string]().Title("How fast?").Value(&a.speed).Height(7).OptionsFunc(func() []huh.Option[string] {
@@ -123,17 +135,17 @@ func (m *model) questions() *huh.Form {
 			}
 			return append(options, huh.NewOption("Choose the length…", "custom"))
 		}, []*string{&a.period, &a.start, &a.end})).WithHideFunc(isOld),
-		huh.NewGroup(huh.NewInput().Title("Length in seconds").Value(&a.seconds).Validate(checkSeconds)).
+		huh.NewGroup(huh.NewInput().Title("Length in seconds").Value(&a.seconds).Validate(m.unlessBack(checkSeconds))).
 			WithHideFunc(func() bool { return isOld() || a.speed != "custom" }),
 		huh.NewGroup(
 			huh.NewInput().Title("Name of this video").Value(&a.name).
 				DescriptionFunc(func() string { return "Leave it empty for " + a.defaultName(lead) }, a).
-				Validate(func(s string) error {
+				Validate(m.unlessBack(func(s string) error {
 					if s == "" {
 						return nil
 					}
 					return checkName(s)
-				}),
+				})),
 			huh.NewConfirm().Title("Start?").Affirmative("Yes, start").Negative("Cancel").Value(&a.begin),
 		).WithHideFunc(isOld),
 	}
@@ -227,6 +239,7 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 			m.styled(m.form)
 		}
 	case tea.KeyPressMsg:
+		m.back = msg.String() == "shift+tab"
 		switch key := msg.String(); {
 		case key == "ctrl+c":
 			m.stopped = true
