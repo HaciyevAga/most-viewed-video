@@ -5,7 +5,7 @@ each article is as large as its share of the views, with photos, topics, a trend
 
 You choose the Wikipedia, the dates, the length and the size.
 
-![One frame of a video](docs/example.png)
+![One frame of a video: Azerbaijani Wikipedia in the week of Novruz](docs/example.png)
 
 ## Start
 
