@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<meta charset="utf-8">
+<title>The video of the README</title>
+<style>
+  @font-face { font-family: Chicago; src: url(ChicagoFLF.ttf); }
+  * { box-sizing: border-box; }
+  body { margin: 0; width: 1920px; height: 1080px; overflow: hidden; position: relative; color: #111;
+    font: 40px/1.2 Chicago; background: #c3c8d2 conic-gradient(#d3d7df 25%, #0000 0 50%, #d3d7df 0 75%, #0000 0) 0 0 / 8px 8px; }
+  body > * { position: absolute; }
+  #menu { inset: 0 0 auto; height: 52px; padding: 0 28px; display: flex; gap: 14px; align-items: center; background: #fff;
+    border-bottom: 3px solid #111; font-size: 28px; z-index: 5; }
+  #menu span:last-child { margin-left: auto; }
+  .tiles { display: flex; } .tiles i { width: 20px; height: 20px; }
+  .window { background: #fff; border: 3px solid #111; box-shadow: 9px 9px 0 #1114; }
+  .bar { height: 41px; border-bottom: 3px solid #111; display: flex; justify-content: center; font-size: 25px; line-height: 38px; white-space: nowrap;
+    background: repeating-linear-gradient(#111 0 2px, #fff 2px 6px) 0 8px / 100% 24px no-repeat; }
+  .bar b { font-weight: 400; background: #fff; padding: 0 16px; }
+  .inside { position: relative; overflow: hidden; }
+  iframe { position: absolute; border: 0; width: 1080px; height: 1350px; transform-origin: 0 0; }
+  pre { margin: 0; font: 30px/41px Menlo, monospace; white-space: pre; }
+  pre span { display: inline-block; height: 41px; vertical-align: top; }
+  .label { padding: 12px 24px; color: #fff; white-space: nowrap; box-shadow: 6px 6px 0 #1114; border: 3px solid #111; }
+  .words { font-size: 64px; line-height: 1.18; white-space: pre; }
+  .sticker { width: 0; height: 0; z-index: 9; }
+  .sticker svg { position: absolute; overflow: visible; filter: drop-shadow(4px 7px 3px #0006); }
+  .sticker text { font-size: 34px; text-anchor: middle; }
+  #end { left: 360px; top: 250px; width: 1200px; height: 560px; }
+  #end .inside { height: 510px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px; }
+  #end .name, #start .name { font-size: 150px; line-height: 1; }
+</style>
+<div id="menu"><span class="tiles"></span><span>Wikimost</span><span id="clock"></span></div>
+<div id="start" class="window" style="left:360px;top:300px;width:1200px"><div class="bar"><b>About Wikimost</b></div>
+  <div class="inside" style="height:420px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:34px">
+    <div class="name">Wikimost</div><div style="font-size:44px">What Wikipedia reads, as a moving map</div></div></div>
+<div id="terminal" class="window" style="left:120px;top:190px;width:1680px"><div class="bar"><b>Terminal</b></div>
+  <div class="inside" style="height:812px;background:#15161a;color:#f2f2ee;padding:8px 8px"><pre></pre></div></div>
+<div id="map" class="window"><div class="bar"><b></b></div><div class="inside"><iframe src="../frame.html" name="map"></iframe></div></div>
+<div id="part" class="window"><div class="bar"><b></b></div><div class="inside"><iframe src="../frame.html" name="part"></iframe></div></div>
+<div id="end" class="window"><div class="bar"><b>Make your own</b></div><div class="inside">
+  <div class="name">Wikimost</div><div style="font-size:46px">./make-video.sh</div>
+  <div style="font-size:36px">github.com/HaciyevAga/wikimost</div></div></div>
+<div id="label" class="label"></div>
+<div id="words" class="words"></div>
+<script>
+"use strict";
+// Everything on the screen is a function of the time (seconds), as in animation.js.
+const [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE, PINK] = ["#D62839", "#F07F1D", "#C99A06", "#1FA08A", "#2F6FDE", "#7B3FB5", "#E85D9E"];
+const MAP = 11, MAP_END = 35, END = 39; // the map starts, the map ends, the video ends
+const ZOOM = MAP + 5;                   // from the whole picture to the map alone
+const $ = id => document.getElementById(id);
+const ease = (t, from, length) => { const x = Math.max(0, Math.min(1, (t - from) / length)); return x * x * (3 - 2 * x); };
+const lerp = (a, b, t) => a + (b - a) * t;
+
+// Label in a colour, and the words below it. From when, until the next one.
+const captions = [
+  [2.6, BLUE, "1. Run one command", ""],
+  [4.6, PURPLE, "2. Answer a few questions", ""],
+  [9.2, ORANGE, "3. It does the rest", ""],
+  [MAP, GREEN, "Your video", "Every cell\nis an article.\n\nMore readers,\nmore space."],
+  [ZOOM + 0.5, RED, "Colours are topics", "Politics is red,\nfilm is purple,\nrecent deaths black."],
+  [22, PINK, "The top 5", "The most read ones,\nwith their share."],
+  [28, BLUE, "The trend", "Three months\nof views, day by day."],
+  [MAP_END, BLUE, "", ""],
+];
+// From when until when, x, y, turn, colour, shape, lines.
+const stickers = [
+  [0.7, 2.6, 1560, 310, 12, RED, "burst", ["Free", "MIT"]],
+  [1.1, 2.6, 400, 752, -9, GREEN, "pill", ["224 Wikipedias"]],
+  [3.2, MAP, 1780, 250, 10, YELLOW, "burst", ["macOS", "Linux"]],
+  [MAP + 1.4, ZOOM, 1090, 930, -8, PURPLE, "burst", ["Real", "data"]],
+  [MAP_END + 0.5, END, 1550, 270, 12, RED, "burst", ["Free", "MIT"]],
+  [MAP_END + 0.8, END, 380, 300, -10, GREEN, "pill", ["224 Wikipedias"]],
+  [MAP_END + 1.1, END, 400, 800, 7, ORANGE, "pill", ["6 countries"]],
+  [MAP_END + 1.4, END, 1530, 800, -8, BLUE, "pill", ["Your dates"]],
+];
+let screens = []; // [{at, html}] of the terminal
+
+function shape(kind, color, lines) {
+  const wide = 34 + 21 * Math.max(...lines.map(l => l.length)), burst = kind === "burst";
+  const points = Array.from({ length: 32 }, (_, i) => {
+    const r = i % 2 ? 84 : 100, a = i * Math.PI / 16;
+    return `${r * Math.cos(a)},${r * Math.sin(a)}`;
+  }).join(" ");
+  const body = extra => burst ? `<polygon points="${points}" ${extra}/>`
+    : `<rect x="${-wide / 2}" y="-38" width="${wide}" height="76" rx="38" ${extra}/>`;
+  return `<svg>${body(`fill="#fff" stroke="#fff" stroke-width="18" stroke-linejoin="round"`)}${body(`fill="${color}"`)}`
+    + lines.map((l, i) => `<text y="${12 + (i - (lines.length - 1) / 2) * 40}" fill="#fff">${l}</text>`).join("") + "</svg>";
+}
+
+function setup(found) {
+  screens = found;
+  document.querySelector(".tiles").innerHTML = [RED, ORANGE, YELLOW, GREEN, BLUE, PURPLE].map(c => `<i style="background:${c}"></i>`).join("");
+  stickers.forEach(s => {
+    const node = Object.assign(document.createElement("div"), { className: "sticker", innerHTML: shape(...s.slice(6, 7), s[5], s[7]) });
+    s.node = document.body.appendChild(node);
+  });
+}
+
+function put(id, x, y, w, h, title) {
+  const node = $(id);
+  Object.assign(node.style, { left: `${x - 3}px`, top: `${y - 44}px`, width: `${w + 6}px`, height: `${h + 47}px` });
+  node.querySelector(".inside").style.height = `${h}px`;
+  node.querySelector("b").textContent = title;
+}
+const view = (id, x, y, scale) => { document.querySelector(`#${id} iframe`).style.transform = `scale(${scale}) translate(${-x}px, ${-y}px)`; };
+
+// The part of the map video that is shown at a time, from 0 to 1.
+const mapPart = t => Math.max(0, Math.min(1, (t - MAP) / (MAP_END - MAP)));
+
+function show(t, date) {
+  const during = (id, from, to) => { $(id).style.visibility = t >= from && t < to ? "visible" : "hidden"; };
+  during("start", 0, 2.6); during("terminal", 2.6, MAP); during("map", MAP, MAP_END); during("part", ZOOM + 0.6, MAP_END); during("end", MAP_END, END + 1);
+  $("clock").textContent = t >= MAP && t < MAP_END ? date : "";
+  document.querySelector("#terminal pre").innerHTML = (screens.findLast(s => s.at <= t) ?? { html: "" }).html;
+
+  const z = ease(t, ZOOM, 0.8), mix = (a, b) => lerp(a, b, z);
+  put("map", mix(1130, 760), 122, mix(728, 1120), mix(910, 907), "en.wikipedia.org");
+  view("map", mix(0, 14), mix(0, 198), mix(728 / 1080, 1120 / 1052));
+  const trend = t >= 28;
+  if (trend) { put("part", 50, 640, 660, 310, "Last 90 days"); view("part", 6, 1052, 660 / 536); }
+  else { put("part", 50, 560, 620, 452, "Top 5"); view("part", 738, 1052, 620 / 340); }
+
+  const [from, color, label, words] = captions.findLast(c => c[0] <= t) ?? [0, BLUE, "", ""];
+  const inn = ease(t, from, 0.3), left = t < MAP ? 120 : 50, top = t < MAP ? 82 : t < ZOOM + 0.5 ? 250 : 110;
+  Object.assign($("label").style, { visibility: label ? "visible" : "hidden", background: color, left: `${left - 60 * (1 - inn)}px`, top: `${top}px`,
+    opacity: inn, fontSize: t < MAP ? "36px" : "46px" });
+  $("label").textContent = label;
+  Object.assign($("words").style, { left: `${left}px`, top: `${top + 110}px`, opacity: ease(t, from + 0.15, 0.3),
+    fontSize: t < ZOOM + 0.5 ? "84px" : "52px" });
+  $("words").textContent = words;
+
+  for (const s of stickers) {
+    const [from, to, x, y, turn] = s, p = ease(t, from, 0.22);
+    Object.assign(s.node.style, { visibility: t >= from && t < to ? "visible" : "hidden", left: `${x}px`, top: `${y}px`,
+      transform: `rotate(${turn + 14 * (1 - p)}deg) scale(${lerp(1.7, 1, p)})`, opacity: Math.min(1, p * 2) });
+  }
+}
+</script>
