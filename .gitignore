@@ -1,0 +1,14 @@
+# Downloads, photos and videos
+cache/
+output/
+corrections/**/images/
+
+# Personal
+local.toml
+runs/
+.claude/
+
+node_modules/
+__pycache__/
+.venv/
+.DS_Store

@@ -1,0 +1,179 @@
+# All settings, with the values for Azerbaijani Wikipedia. Other files go on top of this one:
+# languages/*.toml and runs/*.toml (they name the file below them as `base`), then local.toml
+# with your own handle and contact. make_video.py writes the last two. See README.md.
+
+[data]
+source = "wikimedia"      # adapter: sources/{source}.py
+language = "az"
+# name = "..."            # own output folder for this run: output/{source}/{language}/{name}
+start = 2020-01-01        # first keyframe
+end = "today"             # or a date such as 2024-12-31
+keyframe_days = 7
+window_days = 7           # rolling window
+trend_days = 90
+top_n = 25
+
+[video]
+width = 1080
+height = 1350
+fps = 30
+duration_seconds = 420
+min_text = 14              # labels in the treemap below this size (px) are hidden
+crf = 18                   # H.264 quality: lower is better and larger
+part_seconds = 20          # the video is rendered in parts of this length
+
+[images]
+width = 960                # of the downloaded images (px)
+sheet_items = 100          # items on the contact sheet
+# Licences (regular expressions) that count as free. Anything else is not used.
+free = [
+  '^CC0', '^CC[ -]BY([ -]SA)?([ -]\d|$)', '^(Public domain|PD\b)', '^No restrictions$',
+  '^(GFDL|FAL|Attribution|Copyrighted free use|GODL|OGL|KOGL|L?GPL)\b',
+]
+
+# {window_days}, {trend_days} and {top_n} are filled in from [data], {date} per frame.
+[text]
+title = ["Azərbaycanca Vikipediyada ən çox", "oxunan məqalələr, {date}"]
+subtitle = "Son {window_days} gündəki baxışlar və onların {trend_days} günlük dinamikası"
+trend = "Son {trend_days} gün, bu {top_n} məqalənin baxışları"
+top = "İlk 5 məqalə"
+top_share = "ilk {top_n} içində payı"
+thousand = "min"           # axis: 20 min = 20.000
+separators = [".", ","]    # thousands, decimals
+note = "Yalnız məqalələr sayılır: ana səhifə, axtarış və xidməti səhifələr daxil deyil. Qrafikdə hər gün üçün son {window_days} günün cəmi göstərilir."
+handle = ""                # yours belongs in local.toml
+views = "baxış"
+credit = "Mənbə: Wikimedia Pageviews API"
+months = [
+  "yanvar", "fevral", "mart", "aprel", "may", "iyun",
+  "iyul", "avqust", "sentyabr", "oktyabr", "noyabr", "dekabr",
+]
+
+[topics]
+fallback = "Digər"          # items that match no topic
+deaths = "Vəfat edənlər"    # a person's topic for death_days days after death
+death_days = 30
+
+[topics.colors]
+"Siyasət" = "#D62839"                 # red
+"Dünya" = "#2F6FDE"                   # blue
+"Tarix" = "#8B5A2B"                   # brown
+"Futbol" = "#2E9E44"                  # green
+"Digər idman" = "#8A8F2A"             # olive
+"Kino və televiziya" = "#7B3FB5"      # purple
+"Musiqi və məşhurlar" = "#E85D9E"     # pink
+"Elm və texnologiya" = "#1C8CA8"      # teal-blue
+"Mədəniyyət və ədəbiyyat" = "#1FA08A" # teal-green
+"Hadisələr" = "#F07F1D"               # orange
+"Anım və bayramlar" = "#C99A06"       # dark yellow
+"Vəfat edənlər" = "#111111"           # black
+"Digər" = "#8C8C8C"                   # grey
+
+[adult]
+# Title masked to its first letters, no photo. Patterns are matched like topic_rules,
+# and also against "title:{item_id}".
+keep_letters = 2
+mask = "***"
+match = [
+  'cat:.*([Pp]orno|[Cc]insi (davranış|əlaqə|fəaliyyət|pozis)|[Ss]eks (pozaları|sənaye)|[Ff]ellatio|[Ee]rotik)',
+  '^P31=Q8394$', '^P279=(Q608|Q484744|Q2122|Q2148678)$', '^P106=(Q3286043|Q488111)$',
+  '^title:(.*_)?([Ss]eks|[Pp]orno|XNXX|Pornhub)',
+]
+
+[cleaning]
+# Deleted titles are looked up in the move log only if one day reached this.
+rename_min_views = 100
+# Items with such a label are not articles.
+drop_labels = ['^disambiguation$']
+
+[bots]
+# Item ids to leave out. Only what the user has approved.
+exclude = ["Karles_Puçdemon"]
+# Flag at or below the first and at or above the second share of desktop views.
+# Reviewed flags and their reasons are in the corrections file, column "bot".
+desktop_share = [0.0015, 0.7]
+
+# Settings that belong to one adapter only.
+[wikimedia]
+# Wikimedia wants to know whom to contact: "most-viewed-video/0.1 (you@example.com)".
+user_agent = ""             # yours belongs in local.toml
+
+
+# Topic rules: the first rule that matches decides. A rule matches when each of its
+# patterns (regular expressions) is found in some label of the item. Labels come from the
+# adapter; for wikimedia: "P31=Q5" (Wikidata: P31 what it is, P279 its kind, P106
+# occupation, P641 sport), "cat:..." (category) and "died=1938".
+# Single corrections do not belong here but in corrections/{source}/{language}.csv.
+
+# People
+[[topic_rules]]
+topic = "Futbol"
+match = ['^P31=Q5$', '^P106=(Q937857|Q628099)$']
+[[topic_rules]]
+topic = "Tarix"           # rulers and conquerors
+match = ['^P31=Q5$', '^P106=(Q116|Q2304859|Q1097498|Q181888|Q184299|Q39018|Q174506|Q65997)$', '^died=(-|0|1)']
+[[topic_rules]]
+topic = "Mədəniyyət və ədəbiyyat"
+match = ['^P31=Q5$', '^P106=(Q49757|Q12144794|Q214917|Q6625963|Q15949613|Q42857|Q189459|Q19641|Q1028181|Q7097633|Q1234713|Q4853732|Q3303330|Q17167049|Q4263842|Q483501|Q1231865)$']
+[[topic_rules]]
+topic = "Tarix"
+match = ['^P31=Q5$', '^P106=(Q82955|Q47064|Q1402561|Q189290|Q4991371|Q372436|Q193391|Q3242115|Q43845|Q131524|Q12362622|Q11900058|Q11774202)$', '^died=(-|0|1[0-8]|19[0-7])']
+[[topic_rules]]
+topic = "Tarix"           # fallen soldiers and national heroes
+match = ['^P31=Q5$', '^cat:.*(Milli Qəhrəmanları|həlak olanlar|Müharibəsi Qəhrəmanları)', '^died=']
+[[topic_rules]]
+topic = "Siyasət"
+match = ['^P31=Q5$', '^P106=(Q82955|Q372436|Q2285706|Q48352|Q193391|Q599151|Q212238|Q132050|Q83307|Q121998|Q7330070|Q1402561|Q189290|Q47064|Q152951|Q38239859|Q384593|Q217105|Q1476215|Q11499147)$']
+[[topic_rules]]
+topic = "Siyasət"
+match = ['^P31=Q5$', '^cat:.*(generalları|general-|siyasətçi|deputatları|nazirləri|dövlət xadimləri|məhbuslar)']
+[[topic_rules]]
+topic = "Kino və televiziya"
+match = ['^P31=Q5$', '^P106=(Q33999|Q10800557|Q2526255|Q3282637|Q947873|Q2259451|Q13590141|Q10798782|Q245068|Q3387717|Q28389)$']
+[[topic_rules]]
+topic = "Musiqi və məşhurlar"
+match = ['^P31=Q5$', '^P106=(Q36834|Q158852|Q2865819|Q486748|Q177220|Q639669|Q2493398|Q488205|Q104687202|Q753110|Q211236|Q4610556|Q8246794|Q512314|Q5716684)$']
+[[topic_rules]]
+topic = "Digər idman"
+match = ['^P31=Q5$', '^P641=']
+[[topic_rules]]
+topic = "Elm və texnologiya"
+match = ['^P31=Q5$', '^P106=(Q901|Q170790|Q169470|Q593644|Q11063|Q39631|Q205375|Q82594|Q81096|Q188094|Q4964182|Q14467526|Q12013238|Q1622272)$']
+[[topic_rules]]
+topic = "Mədəniyyət və ədəbiyyat"
+match = ['^P31=Q5$', '^P106=(Q36180|Q1930187|Q333634|Q201788|Q6051619)$']
+
+# Everything else
+[[topic_rules]]
+topic = "Futbol"
+match = ['^(P641=Q2736|P31=(Q476028|Q1478437|Q107540719))$']
+[[topic_rules]]
+topic = "Digər idman"
+match = ['^(P641=|P31=(Q31629|Q212434|Q26213387|Q135976384|Q13406554|Q18608583|Q2312410)$|P279=(Q877517|Q216048)$)']
+[[topic_rules]]
+topic = "Anım və bayramlar"
+match = ['^(P31=(Q1197685|Q1445650|Q375011|Q2558684|Q422695|Q57598|Q6484291|Q14795564)$|P279=(Q1445650|Q15645154)$|cat:.*([Bb]ayram(lar|ları)|günlər(i)?)$)']
+[[topic_rules]]
+topic = "Hadisələr"       # events since the first keyframe; older ones are history
+match = ['^(P31=(Q178561|Q198|Q350604|Q645883|Q2001676|Q7944|Q744913|Q750215|Q21480300|Q42750320|Q3839081|Q8065|Q831663|Q766875|Q11422542)$|cat:.*hərbi münaqişələr)', '^cat:.*20(19|2[0-9])-']
+[[topic_rules]]
+topic = "Tarix"
+match = ['^(P31=(Q178561|Q198|Q350604|Q645883|Q2001676|Q750215|Q766875|Q11422542|Q3024240|Q331644|Q11514315|Q28171280|Q164950|Q1620908|Q625298|Q66108498|Q17524420|Q1464916|Q33506|Q23413|Q57831)$|cat:.*(tarixi abidələr|hərbi münaqişələr|tarixi dövlətlər))']
+[[topic_rules]]
+topic = "Dünya"
+match = ['^(P31=(Q6256|Q3624078|Q515|Q486972|Q1549591|Q13417250|Q82794|Q23397|Q4022|Q165|Q9430|Q8502|Q5107|Q46831|Q23442|Q10864048|Q10711424|Q2418896|Q5119)$|cat:Əlifba sırasına görə (dövlətlər|yaşayış məntəqələri|inzibati vahidlər))']
+[[topic_rules]]
+topic = "Kino və televiziya"
+match = ['^(P31=(Q11424|Q5398426|Q15773347|Q15773317)$|cat:.*(filmlər|serial|telekanal))']
+[[topic_rules]]
+topic = "Musiqi və məşhurlar"
+match = ['^P31=(Q188451|Q110288240|Q215380|Q105543609|Q107487333)$']
+[[topic_rules]]
+topic = "Siyasət"
+match = ['^(P31=(Q131647|Q973011|Q193622|Q1788716|Q3302125|Q327333|Q192350|Q484652|Q245065|Q176799|Q772547|Q47913|Q7278|Q22160593|Q4376781|Q47566|Q1127126|Q17127659|Q4164871)$|cat:.*(dövlət qurumları|hərbi mükafatları|hərbi rütbə|siyasi partiyalar|Hökumət$))']
+[[topic_rules]]
+topic = "Mədəniyyət və ədəbiyyat"
+match = ['^(P31=(Q7725634|Q107357104|Q23384401|Q234869|Q179461|Q82821|Q11042|Q4263830|Q862597|Q3305213|Q47461344)$|P279=(Q724234|Q2095|Q36192)$|cat:.*(ədəbiyyat|mədəniyyəti|rəqsləri|mətbəxi|[Mm]ifologiya|İslam|kitablar|incəsənət))']
+[[topic_rules]]
+topic = "Elm və texnologiya"
+match = ['^(P31=(Q16521|Q112193867|Q11862829|Q82042|Q55983715|Q1047113|Q11344|Q2267705|Q4671286|Q112965645|Q3918|Q15056993|Q35127|Q28598684)$|P279=(Q19776628|Q11992872|Q314676)$|cat:.*(xəstəlik|[Aa]natomiya|[Bb]iologiya|[Kk]imya|[Ff]izika|[Rr]iyaziyyat|[Hh]əndəsə|[Dd]ilçilik|[Qq]rammatika|[Nn]itq hissələri|[Tt]exnologiya|[Kk]ompüter|[Aa]stronomiya|[Tt]əhsil müəssisələri|[İi]nternet|bitkiləri$|florası$|hərfləri$|[Tt]ibb))']

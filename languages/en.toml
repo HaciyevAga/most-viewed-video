@@ -1,0 +1,127 @@
+# English, on top of config.toml. Also the start for a language without its own file: copy it,
+# translate [text] and the topic names, and adapt the "cat:" patterns to that Wikipedia.
+base = "../config.toml"
+
+[data]
+language = "en"
+
+[text]
+title = ["Most read articles on", "English Wikipedia, {date}"]
+subtitle = "Views in the last {window_days} days and their {trend_days}-day trend"
+trend = "Last {trend_days} days, views of these {top_n} articles"
+top = "Top 5 articles"
+top_share = "share of the top {top_n}"
+thousand = "k"
+separators = [",", "."]
+note = "Articles only: without the main page, search and service pages. The chart shows the total of the last {window_days} days for each day."
+views = "views"
+credit = "Source: Wikimedia Pageviews API"
+months = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+]
+
+[topics]
+fallback = "Other"
+deaths = "Recent deaths"
+
+[topics.colors]
+"Politics" = "#D62839"                 # red
+"World" = "#2F6FDE"                   # blue
+"History" = "#8B5A2B"                   # brown
+"Football" = "#2E9E44"                  # green
+"Other sports" = "#8A8F2A"             # olive
+"Film and TV" = "#7B3FB5"      # purple
+"Music and celebrities" = "#E85D9E"     # pink
+"Science and tech" = "#1C8CA8"      # teal-blue
+"Culture and books" = "#1FA08A" # teal-green
+"Events" = "#F07F1D"               # orange
+"Holidays" = "#C99A06"       # dark yellow
+"Recent deaths" = "#111111"           # black
+"Other" = "#8C8C8C"                   # grey
+
+[adult]
+match = [
+  'cat:.*([Pp]ornograph|[Ss]ex positions|[Ss]exual acts|[Ee]rotic)',
+  '^P31=Q8394$', '^P279=(Q608|Q484744|Q2122|Q2148678)$', '^P106=(Q3286043|Q488111)$',
+  '^title:(.*_)?([Pp]orn|XNXX|XHamster|XVideos)',
+]
+
+[cleaning]
+rename_min_views = 1000
+
+[bots]
+exclude = []
+
+# People
+[[topic_rules]]
+topic = "Football"
+match = ['^P31=Q5$', '^P106=(Q937857|Q628099)$']
+[[topic_rules]]
+topic = "History"           # rulers and conquerors
+match = ['^P31=Q5$', '^P106=(Q116|Q2304859|Q1097498|Q181888|Q184299|Q39018|Q174506|Q65997)$', '^died=(-|0|1)']
+[[topic_rules]]
+topic = "Culture and books"
+match = ['^P31=Q5$', '^P106=(Q49757|Q12144794|Q214917|Q6625963|Q15949613|Q42857|Q189459|Q19641|Q1028181|Q7097633|Q1234713|Q4853732|Q3303330|Q17167049|Q4263842|Q483501|Q1231865)$']
+[[topic_rules]]
+topic = "History"
+match = ['^P31=Q5$', '^P106=(Q82955|Q47064|Q1402561|Q189290|Q4991371|Q372436|Q193391|Q3242115|Q43845|Q131524|Q12362622|Q11900058|Q11774202)$', '^died=(-|0|1[0-8]|19[0-7])']
+[[topic_rules]]
+topic = "History"           # fallen soldiers and national heroes
+match = ['^P31=Q5$', '^cat:.*(killed in action|Medal of Honor recipients)', '^died=']
+[[topic_rules]]
+topic = "Politics"
+match = ['^P31=Q5$', '^P106=(Q82955|Q372436|Q2285706|Q48352|Q193391|Q599151|Q212238|Q132050|Q83307|Q121998|Q7330070|Q1402561|Q189290|Q47064|Q152951|Q38239859|Q384593|Q217105|Q1476215|Q11499147)$']
+[[topic_rules]]
+topic = "Politics"
+match = ['^P31=Q5$', '^cat:.*([Pp]oliticians|generals$|[Mm]embers of the .*(Parliament|Congress)|ministers of )']
+[[topic_rules]]
+topic = "Film and TV"
+match = ['^P31=Q5$', '^P106=(Q33999|Q10800557|Q2526255|Q3282637|Q947873|Q2259451|Q13590141|Q10798782|Q245068|Q3387717|Q28389)$']
+[[topic_rules]]
+topic = "Music and celebrities"
+match = ['^P31=Q5$', '^P106=(Q36834|Q158852|Q2865819|Q486748|Q177220|Q639669|Q2493398|Q488205|Q104687202|Q753110|Q211236|Q4610556|Q8246794|Q512314|Q5716684)$']
+[[topic_rules]]
+topic = "Other sports"
+match = ['^P31=Q5$', '^P641=']
+[[topic_rules]]
+topic = "Science and tech"
+match = ['^P31=Q5$', '^P106=(Q901|Q170790|Q169470|Q593644|Q11063|Q39631|Q205375|Q82594|Q81096|Q188094|Q4964182|Q14467526|Q12013238|Q1622272)$']
+[[topic_rules]]
+topic = "Culture and books"
+match = ['^P31=Q5$', '^P106=(Q36180|Q1930187|Q333634|Q201788|Q6051619)$']
+
+# Everything else
+[[topic_rules]]
+topic = "Football"
+match = ['^(P641=Q2736|P31=(Q476028|Q1478437|Q107540719))$']
+[[topic_rules]]
+topic = "Other sports"
+match = ['^(P641=|P31=(Q31629|Q212434|Q26213387|Q135976384|Q13406554|Q18608583|Q2312410)$|P279=(Q877517|Q216048)$)']
+[[topic_rules]]
+topic = "Holidays"
+match = ['^(P31=(Q1197685|Q1445650|Q375011|Q2558684|Q422695|Q57598|Q6484291|Q14795564)$|P279=(Q1445650|Q15645154)$|cat:.*([Hh]olidays|observances)( |$))']
+[[topic_rules]]
+topic = "Events"       # events since the first keyframe; older ones are history
+match = ['^(P31=(Q178561|Q198|Q350604|Q645883|Q2001676|Q7944|Q744913|Q750215|Q21480300|Q42750320|Q3839081|Q8065|Q831663|Q766875|Q11422542)$|cat:.*([Cc]onflicts|elections|disasters) in )', '^cat:.*20(19|2[0-9])']
+[[topic_rules]]
+topic = "History"
+match = ['^(P31=(Q178561|Q198|Q350604|Q645883|Q2001676|Q750215|Q766875|Q11422542|Q3024240|Q331644|Q11514315|Q28171280|Q164950|Q1620908|Q625298|Q66108498|Q17524420|Q1464916|Q33506|Q23413|Q57831)$|cat:.*([Ww]ars involving|[Ff]ormer countries|[Ff]ormer empires))']
+[[topic_rules]]
+topic = "World"
+match = ['^(P31=(Q6256|Q3624078|Q515|Q486972|Q1549591|Q13417250|Q82794|Q23397|Q4022|Q165|Q9430|Q8502|Q5107|Q46831|Q23442|Q10864048|Q10711424|Q2418896|Q5119)$|cat:(Countries|Member states|Capitals) (in|of) )']
+[[topic_rules]]
+topic = "Film and TV"
+match = ['^(P31=(Q11424|Q5398426|Q15773347|Q15773317)$|cat:.*( films$|television series|TV series))']
+[[topic_rules]]
+topic = "Music and celebrities"
+match = ['^P31=(Q188451|Q110288240|Q215380|Q105543609|Q107487333)$']
+[[topic_rules]]
+topic = "Politics"
+match = ['^(P31=(Q131647|Q973011|Q193622|Q1788716|Q3302125|Q327333|Q192350|Q484652|Q245065|Q176799|Q772547|Q47913|Q7278|Q22160593|Q4376781|Q47566|Q1127126|Q17127659|Q4164871)$|cat:.*([Pp]olitical parties|[Gg]overnment agencies|[Ee]lections in ))']
+[[topic_rules]]
+topic = "Culture and books"
+match = ['^(P31=(Q7725634|Q107357104|Q23384401|Q234869|Q179461|Q82821|Q11042|Q4263830|Q862597|Q3305213|Q47461344)$|P279=(Q724234|Q2095|Q36192)$|cat:.*( novels$| books$|[Mm]ythology|[Cc]uisine|[Rr]eligio))']
+[[topic_rules]]
+topic = "Science and tech"
+match = ['^(P31=(Q16521|Q112193867|Q11862829|Q82042|Q55983715|Q1047113|Q11344|Q2267705|Q4671286|Q112965645|Q3918|Q15056993|Q35127|Q28598684)$|P279=(Q19776628|Q11992872|Q314676)$|cat:.*([Dd]iseases|[Aa]natomy|[Bb]iology|[Cc]hemi|[Pp]hysics|[Mm]athemati|[Ll]inguistics|[Tt]echnology|[Cc]omput|[Ss]oftware|[Aa]stronomy|[Uu]niversities|[Ii]nternet|[Mm]edicine))']
