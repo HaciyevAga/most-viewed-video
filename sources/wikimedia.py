@@ -20,7 +20,7 @@ FIRST_DAY = date(2015, 7, 1)   # there are no page views before
 def _request(url, cfg, form=None):
     """Return the response body, or None for 404. Retries what may pass."""
     if not cfg["wikimedia"]["user_agent"]:
-        raise SystemExit("Wikimedia wants a contact address: run make_video.py, or set "
+        raise SystemExit("Wikimedia wants a contact address: run ./make-video.sh, or set "
                          "[wikimedia] user_agent in local.toml")
     request = urllib.request.Request(
         url, headers={"User-Agent": cfg["wikimedia"]["user_agent"]},
@@ -42,7 +42,7 @@ def _request(url, cfg, form=None):
         except (OSError, http.client.HTTPException) as error:
             problem = error
         if attempt < TRIES - 1:
-            print(f"{url}: {problem}, retrying in {wait} s", flush=True)
+            print(f"{problem}, retrying in {wait} s: {url}", flush=True)
             time.sleep(wait)
     raise RuntimeError(f"{url}: gave up after {TRIES} tries: {problem}")
 

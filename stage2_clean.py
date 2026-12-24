@@ -44,10 +44,10 @@ def cached(path, keys, fetch, batch=BATCH, usable=lambda key, value: True):
                                 **TEXT)
     path.parent.mkdir(parents=True, exist_ok=True)
     for start in range(0, len(todo), batch):
+        print(f"{path.name}: {start}/{len(todo)}", flush=True)
         known.update(fetch(todo[start:start + batch]))
         if start // batch % 20 == 19:
             save()
-            print(f"{path.name}: {start + batch}/{len(todo)}", flush=True)
     if todo:
         save()
     return known

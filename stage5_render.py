@@ -119,7 +119,7 @@ def main():
         shutil.copy(part, out / "test.mp4")
         size = part.stat().st_size
         print(f"Test: frames {start} to {end} in {seconds:.0f} s, {size / 1e6:.0f} MB -> {out / 'test.mp4'}\n"
-              f"Whole video: about {seconds * scale / 60:.0f} minutes and {size * scale / 1e6:.0f} MB; on the way "
+              f"Whole video: about {max(1, round(seconds * scale / 60))} min and {size * scale / 1e6:.0f} MB; on the way "
               f"{(2 * size * scale + png * (end - start + 1)) / 1e9:.1f} GB of disk, "
               f"free are {shutil.disk_usage(out).free / 1e9:.0f} GB")
         return
@@ -127,8 +127,9 @@ def main():
     paths = []
     for number, (start, end) in enumerate(parts):
         begun = time.time()
+        print(f"Part {number + 1} of {len(parts)}", flush=True)
         paths.append(make_part(cfg, folder, draw, number, start, end))
-        print(f"Part {number + 1} of {len(parts)}: {time.time() - begun:.0f} s", flush=True)
+        print(f"Part {number + 1} of {len(parts)} done: {time.time() - begun:.0f} s", flush=True)
     video = out / f"{cfg['data']['source']}_{cfg['data']['language']}_{days[0]}_{days[-1]}.mp4"
     join(paths, video)
     problems = check_video(cfg, timeline, folder, draw, video)

@@ -1,37 +1,30 @@
-"""Offline check of the questions and of config files on top of each other: python3 test_make_video.py"""
-import builtins
+"""Offline check of config files on top of each other: python3 test_config.py
+What the app writes is checked by its own tests: cd tui && go test"""
 import shutil
 import tempfile
 from datetime import date
 from pathlib import Path
 
 import config
-import make_video
 import stage1_data
+
+HERE = Path(__file__).resolve().parent
 
 with tempfile.TemporaryDirectory() as tmp:
     tmp = Path(tmp).resolve()
-    shutil.copy(make_video.HERE / "config.toml", tmp)
-    shutil.copytree(make_video.HERE / "languages", tmp / "languages")
-    make_video.HERE, make_video.RUNS, make_video.LOCAL = tmp, tmp / "runs", tmp / "local.toml"
-
-    def answers(*given):
-        left = list(given)
-        builtins.input = lambda question: left.pop(0)
-        return left
-
-    left = answers("no mail", "me@example.com", '@"me"')
-    make_video.ask_person()
-    assert not left
-    left = answers("fr", "French", "2010-01-01", "2024-01-01", "2024-01-05", "2024-03-01", "2", "30", "4", "../x", "one")
-    path = make_video.ask_run()
-    assert not left
+    shutil.copy(HERE / "config.toml", tmp)
+    shutil.copytree(HERE / "languages", tmp / "languages")
+    (tmp / "runs").mkdir()
+    (tmp / "local.toml").write_text('[text]\nhandle = "@me"\n', encoding="utf-8")
+    path = tmp / "runs/one.toml"
+    path.write_text('base = "../languages/en.toml"\n[data]\nlanguage = "fr"\nname = "one"\nstart = 2024-01-01\n'
+                    'end = 2024-03-01\n[video]\nwidth = 1920\n', encoding="utf-8")
 
     cfg = config.load(path)
-    assert cfg["text"]["handle"] == '@"me"' and "me@example.com" in cfg["wikimedia"]["user_agent"]
     assert (cfg["data"]["start"], cfg["data"]["end"]) == (date(2024, 1, 1), date(2024, 3, 1))
-    assert (cfg["video"]["width"], cfg["video"]["duration_seconds"], cfg["video"]["fps"]) == (1920, 30, 30)
-    assert cfg["text"]["title"][1] == "French Wikipedia, {date}" and cfg["text"]["top"] == "Top 5 articles"
+    # One setting from each of the four files.
+    assert (cfg["video"]["width"], cfg["video"]["fps"]) == (1920, 30)
+    assert (cfg["text"]["handle"], cfg["text"]["top"]) == ("@me", "Top 5 articles")
     # Two videos never share an output folder, but they share the downloads.
     assert cfg["output_dir"] == tmp / "output/wikimedia/fr/one" and cfg["cache_dir"] == tmp / "cache/wikimedia/fr"
 

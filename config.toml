@@ -1,6 +1,6 @@
 # All settings, with the values for Azerbaijani Wikipedia. Other files go on top of this one:
 # languages/*.toml and runs/*.toml (they name the file below them as `base`), then local.toml
-# with your own handle and contact. make_video.py writes the last two. See README.md.
+# with your own handle and contact. the app (tui/) writes the last two. See README.md.
 
 [data]
 source = "wikimedia"      # adapter: sources/{source}.py

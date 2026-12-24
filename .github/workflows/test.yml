@@ -13,10 +13,13 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
+      - uses: actions/setup-go@v5
+        with: { go-version-file: tui/go.mod, cache-dependency-path: tui/go.sum }
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
       - if: runner.os == 'macOS'
         run: brew install ffmpeg
       - run: npm ci && npx playwright install --with-deps chromium-headless-shell
       - run: bash -n make-video.sh
+      - run: cd tui && go vet . && go test . && go build -o ../.bin/most-viewed .
       - run: for t in test_*.py; do echo "== $t"; python "$t" || exit 1; done

@@ -23,10 +23,23 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 
 - The repository is public material: never commit `local.toml`, `runs/`, `cache/`, `output/`,
   e-mail addresses or photos.
-- It must work on macOS and Linux. Python has no required packages.
+- It must work on macOS and Linux. Python has no required packages; Go is only for the app.
 - `./make-video.sh [NAME]` is the one command for users: it installs missing tools after asking
-  and starts `make_video.py`, which asks for the settings and runs all stages. It stops for the
-  user's approval before the full render. Test: `python3 test_make_video.py` (offline).
+  and builds `tui/` into `.bin/most-viewed` (git-ignored), which asks for the settings and runs all
+  stages. It stops for the user's approval before the full render.
+- Tests: `python3 test_config.py` and `(cd tui && go test .)` (offline).
+
+## The app (`tui/`)
+
+- Go with bubbletea, huh, lipgloss and bubbles, all v2. `main.go` has the screens, `settings.go`
+  the answers and the files they go to, `steps.go` starts the stages and reads their progress.
+- It holds no logic of the stages. It reads progress from their output: `12/40`, `12 of 40` and
+  `Part 2 of 9` (`... done`). Keep such lines in long stages, and flush them.
+- All output of a run is also in `runs/NAME.log`.
+- `languages.json` has the Wikipedias whose name is in Latin letters, because the fonts have no
+  others. Views by country are not offered, the data is too thin: on 10 Dec 2026
+  15 of 39 countries had any, mostly under 30 pages.
+- Try the screens in a copy of the project folder, in tmux, not where finished videos are.
 
 ## Defaults
 
@@ -35,7 +48,7 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 
 ## Stack
 
-Python for data, D3 with d3-voronoi-treemap, Playwright, ffmpeg.
+Python for data, D3 with d3-voronoi-treemap, Playwright, ffmpeg. Go for the app.
 
 ## Stages
 

@@ -9,6 +9,7 @@ runs/
 .claude/
 
 node_modules/
+.bin/
 __pycache__/
 .venv/
 .DS_Store

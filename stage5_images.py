@@ -120,7 +120,7 @@ def run(cfg, adapter=None):
         if not path.exists():
             raw = adapter.fetch_image(found["url"], cfg)
             todo += 1
-            if todo % 100 == 0:
+            if todo % 5 == 0:
                 print(f"{todo} images downloaded, at item {len(path_of) + len(missing)} of {len(wanted)}", flush=True)
             if not raw:
                 missing[item_id] = f"{name}: could not be downloaded"
@@ -131,7 +131,7 @@ def run(cfg, adapter=None):
 
     # 3. Where the faces are.
     relative = {i: os.path.relpath(p, HERE) for i, p in path_of.items()}
-    seen = cached(items_cache / "image_focus.json", sorted(set(relative.values())), measure, batch=200)
+    seen = cached(items_cache / "image_focus.json", sorted(set(relative.values())), measure, batch=100)
     photos = {i: {"hidden": True} for i, row in review.items() if row["adult"] == "True"}
     for item_id, path in relative.items():
         if not seen[path].get("size"):

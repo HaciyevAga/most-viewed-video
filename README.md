@@ -16,17 +16,19 @@ this project:
 ./make-video.sh
 ```
 
-It offers to install what is missing, asks a few questions, downloads the data and the photos, and shows you a sheet of photos and a short test. The full video is made only
-after you say yes.
+It offers to install what is missing and starts an app in the terminal. The app asks a few
+questions, downloads the data and the photos, and shows you a sheet of photos and a short test
+clip. The full video is made only after you say yes.
 
-Everything done so far is kept. After a stop or an error, go on with the name of the video:
+Ctrl+C stops it. Everything done so far is kept: start it again and choose the video from the
+list, or give its name:
 
 ```
 ./make-video.sh en-2024-01-01-2024-12-31
 ```
 
-It needs Python 3.11, Node.js 20 and ffmpeg 5.1, or later versions. Some Linux systems offer only
-older ones; the script then says which one to get from its website.
+It needs Python 3.11, Node.js 20, Go 1.21 and ffmpeg 5.1, or later versions. Some Linux systems
+offer only older ones; the script then says which one to get from its website.
 
 ## Good to know
 
@@ -36,14 +38,14 @@ older ones; the script then says which one to get from its website.
   first possible start is 5 October 2015.
 - **Time.** Each day of data is one download, and large Wikipedias have many articles to look
   up. The test tells you how long the full video will take.
-- **Alphabets.** The fonts have Latin letters only. With other alphabets the run stops at the
-  first frame and names the missing letters.
+- **Alphabets.** The fonts have Latin letters only, so the app offers the 224 Wikipedias whose
+  name is in Latin letters.
 - **Photos.** Only photos with a free licence are used. Most need a credit: publish
   `credits.csv` from the output folder together with your video.
 
 ## Change more
 
-`make_video.py` writes your answers to `runs/NAME.toml`. Any setting of `config.toml` can be
+The app writes your answers to `runs/NAME.toml`. Any setting of `config.toml` can be
 added there, for example:
 
 ```toml
@@ -104,7 +106,11 @@ Each stage saves its result, so you can also run them one by one with a config f
 
 Another source of data is one file in `sources/`; `sources/wikimedia.py` shows what it must offer.
 
-Tests, all offline: `for t in test_*.py; do python3 $t; done`
+The app is in `tui/`, written in Go with [Bubble Tea](https://github.com/charmbracelet/bubbletea).
+It only asks, starts the commands above and shows their progress; their full output is in
+`runs/NAME.log`.
+
+Tests, all offline: `for t in test_*.py; do python3 $t; done` and `(cd tui && go test .)`
 
 ## Licence
 

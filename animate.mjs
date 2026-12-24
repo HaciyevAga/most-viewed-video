@@ -70,10 +70,12 @@ if (mode === "plan") {
   const jobs = [];
   for (let frame = +from; frame <= +to; frame++) if (!existsSync(png(frame))) jobs.push(frame);
   console.log(`${jobs.length} frames to draw, ${to - from + 1 - jobs.length} already there`);
+  let drawn = 0;
   await share(jobs, layouts, async ({ page }, frame) => {
     const report = await page.evaluate(async frame => { drawFrame(frame); await photosReady(); return checkFrame(); }, frame);
     if (report.problems.length) problems.push(`frame ${frame}: ${report.problems.join("; ")}`);
     write(png(frame), await page.screenshot());
+    if (++drawn % 30 === 0) console.log(`${drawn}/${+to - from + 1} frames`);
   });
 }
 for (const problem of problems.slice(0, 40)) console.error(problem);

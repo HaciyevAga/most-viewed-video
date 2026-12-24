@@ -48,7 +48,7 @@ def run(cfg, adapter=None):
         else:
             adapter.parse_day(raw)  # raises before a broken response is cached
             replace_file(cache / f"{day}.json", lambda f: f.write(raw), mode="wb")
-        if number % 100 == 0:
+        if number % 5 == 0:
             print(f"{number}/{len(todo)} done, at {day}", flush=True)
 
     count = 0
