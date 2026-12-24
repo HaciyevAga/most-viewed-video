@@ -5,7 +5,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -219,33 +222,75 @@ func TestChangeSettings(t *testing.T) {
 	}
 }
 
+// watched lets a test look at the form while the program runs.
+type watched struct {
+	sync.Mutex
+	*model
+}
+
+func (w *watched) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
+	w.Lock()
+	defer w.Unlock()
+	_, cmd := w.model.Update(msg)
+	return w, cmd
+}
+
+var colours = regexp.MustCompile("\x1b\\[[0-9;]*m")
+
+// shows waits until all the texts are on the screen: the form moves on by messages of its own.
+func (w *watched) shows(t *testing.T, texts ...string) {
+	t.Helper()
+	var view string
+	for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(5 * time.Millisecond) {
+		w.Lock()
+		view = colours.ReplaceAllString(w.form.View(), "")
+		w.Unlock()
+		if !slices.ContainsFunc(texts, func(text string) bool { return !strings.Contains(view, text) }) {
+			return
+		}
+	}
+	t.Errorf("%q was expected instead of\n%s", texts, view)
+}
+
 // shift+tab must leave a field that is still empty.
 func TestBack(t *testing.T) {
 	project(t)
 	os.WriteFile("local.toml", []byte("[wikimedia]\nuser_agent = \"x\"\n"), 0o600)
 	enter, down, back := tea.KeyPressMsg{Code: tea.KeyEnter}, tea.KeyPressMsg{Code: tea.KeyDown}, tea.KeyPressMsg{Code: tea.KeyTab, Mod: tea.ModShift}
-	for want, keys := range map[string][]tea.Msg{
-		"First day":         {enter, down, down, down, enter, enter}, // forward it is still checked
-		"Which time?":       {enter, down, down, down, enter, back},
-		"Length in seconds": {enter, enter, enter, down, down, down, enter, enter},
-		"How fast?":         {enter, enter, enter, down, down, down, enter, back},
+	w := &watched{model: &model{a: &answers{begin: "start"}, lead: 96}}
+	w.form = w.questions()
+	p := tea.NewProgram(w, tea.WithInput(nil), tea.WithoutRenderer(), tea.WithWindowSize(90, 40))
+	ended := make(chan error, 1)
+	go func() { _, err := p.Run(); ended <- err }()
+	w.shows(t, "Which Wikipedia?")
+	for _, s := range []struct {
+		key  tea.Msg
+		want []string
+	}{
+		{enter, []string{"Which time?", "> The last 12"}},
+		{down, []string{"> Since 2020"}},
+		{down, []string{"> Everything"}},
+		{down, []string{"> Choose the dates"}},
+		{enter, []string{"First day"}},
+		{enter, []string{"First day", "write it as"}}, // forward it is still checked
+		{back, []string{"Which time?", "> Choose the dates"}},
+		{down, []string{"> The last 12"}}, // from the last one to the first
+		{enter, []string{"Which size?", "> ▯  Post"}},
+		{enter, []string{"How fast?", "> Calm"}},
+		{down, []string{"> Normal"}},
+		{down, []string{"> Fast"}},
+		{down, []string{"> Choose the length"}},
+		{enter, []string{"Length in seconds"}},
+		{enter, []string{"Length in seconds", "a number of seconds"}},
+		{back, []string{"How fast?", "> Choose the length"}},
 	} {
-		m := &model{a: &answers{begin: "start"}, lead: 96}
-		m.form = m.questions()
-		p := tea.NewProgram(m, tea.WithInput(nil), tea.WithoutRenderer(), tea.WithWindowSize(90, 40))
-		go func() {
-			for _, key := range keys {
-				time.Sleep(60 * time.Millisecond)
-				p.Send(key)
-			}
-			time.Sleep(60 * time.Millisecond)
-			p.Quit()
-		}()
-		if _, err := p.Run(); err != nil {
-			t.Fatal(err)
+		p.Send(s.key)
+		if w.shows(t, s.want...); t.Failed() {
+			break
 		}
-		if got := m.form.View(); !strings.Contains(got, want) {
-			t.Errorf("%s was expected instead of\n%s", want, got)
-		}
+	}
+	p.Quit()
+	if err := <-ended; err != nil {
+		t.Fatal(err)
 	}
 }
