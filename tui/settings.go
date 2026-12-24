@@ -58,7 +58,6 @@ type answers struct {
 	period, start, end   string
 	size                 int
 	speed, seconds, name string
-	settings             string // change to see them all before the name
 	begin                string // start, change or cancel
 }
 

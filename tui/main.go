@@ -39,6 +39,7 @@ type model struct {
 	look      look
 	form      *huh.Form
 	langs     *huh.Select[string]
+	list      *huh.Select[int] // the settings of a new video
 	a         *answers
 	lead      int
 	name, out string
@@ -58,7 +59,7 @@ type model struct {
 	editing   bool // its value is asked, not which one
 	value     string
 	changed   bool      // since the last start
-	drafting  bool      // the settings are changed before the video has a name
+	drafting  bool      // a setting is changed before the video has a name
 	waiting   *huh.Form // the questions, while drafting
 	changes   []change
 	changesOf string // the language or country they were made for
@@ -117,6 +118,10 @@ func (m *model) questions() *huh.Form {
 	m.langs = huh.NewSelect[string]().Key("where").Title("Which Wikipedia?").Options(langs...).Height(m.listHeight()).Value(&a.language).
 		Description("Press / to search. Languages with other than Latin letters are not possible yet.")
 
+	m.list = huh.NewSelect[int]().Key("settings").Title("Settings").Options(huh.NewOption("✔  Done, go on", -1)).
+		Height(m.listHeight()).Value(&m.pick).
+		Description("Go on, or choose one to change it. Press / to search.")
+
 	home := huh.NewGroup(huh.NewSelect[string]().Title("What would you like to do?").Options(runs...).
 		Height(min(12, len(runs)+2)).Value(&a.run)).WithHideFunc(func() bool { return len(runs) == 1 })
 	person := huh.NewGroup(
@@ -159,10 +164,7 @@ func (m *model) questions() *huh.Form {
 		}, []*string{&a.what, &a.period, &a.start, &a.end})).WithHideFunc(isOld),
 		huh.NewGroup(huh.NewInput().Key("speed").Title("Length in seconds").Value(&a.seconds).Validate(m.unlessBack(checkSeconds))).
 			WithHideFunc(func() bool { return isOld() || a.speed != "custom" }),
-		huh.NewGroup(huh.NewSelect[string]().Key("settings").Title("Advanced settings").Value(&a.settings).
-			Description("Colours, fonts, texts, how many articles, and more.\nYou can also change them after the test clip.").Options(
-			huh.NewOption("✔  Keep them as they are", "keep"),
-			huh.NewOption("⚙  Change settings", "change"))).WithHideFunc(isOld),
+		huh.NewGroup(m.list).WithHideFunc(isOld),
 		huh.NewGroup(
 			huh.NewInput().Key("name").Title("Name of this video").Value(&a.name).
 				DescriptionFunc(func() string { return "Leave it empty for " + a.defaultName(lead) }, a).
@@ -213,7 +215,7 @@ func (m *model) kept() []change {
 	return m.changes
 }
 
-// draft shows the settings of the new video; the questions wait at the name.
+// draft lists the settings of the new video, as they are with the answers so far.
 func (m *model) draft() tea.Cmd {
 	if err := m.savePerson(); err != nil {
 		return m.fail(err.Error())
@@ -223,21 +225,35 @@ func (m *model) draft() tea.Cmd {
 	if err == nil {
 		err = apply(draft, m.changes)
 	}
+	if err == nil {
+		m.settings, err = readSettings(draft)
+	}
 	if err != nil {
 		return m.fail(err.Error())
 	}
-	m.waiting, m.drafting, m.pick = m.form, true, -1
-	return m.change()
+	m.settings = slices.DeleteFunc(m.settings, func(s setting) bool { return asked[s.name()] })
+	m.form.Update(tea.KeyPressMsg{Code: tea.KeyEscape}) // ends a search
+	m.list.Options(m.options("✔  Done, go on")...)
+	return nil
 }
 
-// drafted goes back to the questions.
+// drafted goes back to the list after a setting was changed.
 func (m *model) drafted() tea.Cmd {
-	os.Remove(runFile(draft))
-	m.screen, m.form, m.drafting, m.changed = asking, m.waiting, false, false
+	m.screen, m.form, m.drafting, m.editing, m.changed = asking, m.waiting, false, false, false
 	m.styled(m.form)
-	return tea.Batch(m.form.GetFocusedField().Focus(), func() tea.Msg {
+	return tea.Batch(m.draft(), m.form.GetFocusedField().Focus(), func() tea.Msg {
 		return tea.WindowSizeMsg{Width: m.width, Height: m.height} // it may have changed meanwhile
 	})
+}
+
+// options are the lines of the list of settings, after the one that ends it.
+func (m *model) options(end string) []huh.Option[int] {
+	options := []huh.Option[int]{huh.NewOption(end, -1)}
+	for i, s := range m.settings {
+		line := ansi.Truncate(fmt.Sprintf("%-26s %s", s.name(), s.Value), m.across()-2, "…")
+		options = append(options, huh.NewOption(line, i))
+	}
+	return options
 }
 
 // savePerson writes the answers about the person, once.
@@ -254,31 +270,18 @@ func (m *model) savePerson() error {
 
 // change shows the list of all settings.
 func (m *model) change() tea.Cmd {
+	m.screen, m.editing = changing, false
 	var err error
 	if m.settings, err = readSettings(m.run()); err != nil {
 		return m.fail(err.Error())
 	}
-	where := "Each change is saved at once in " + runFile(m.name) + "."
 	done := "✔  Done, start"
 	if m.reviewed && !m.changed {
 		done = "✔  Done"
 	}
-	if m.drafting {
-		done, where = "✔  Done, go on", "The changes are for this video only."
-		m.settings = slices.DeleteFunc(m.settings, func(s setting) bool { return asked[s.name()] })
-	}
-	options := []huh.Option[int]{huh.NewOption(done, -1)}
-	for i, s := range m.settings {
-		line := []rune(fmt.Sprintf("%-30s %s", s.name(), s.Value))
-		if room := max(20, m.inside()-2); len(line) > room {
-			line = append(line[:room-1], '…')
-		}
-		options = append(options, huh.NewOption(string(line), i))
-	}
-	m.screen, m.editing = changing, false
 	m.form = m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[int]().Title("Which setting?").
-		Description("Press / to search. " + where).
-		Options(options...).Height(max(6, min(24, m.height-8))).Value(&m.pick))))
+		Description("Press / to search. Each change is saved at once in " + runFile(m.name) + ".").
+		Options(m.options(done)...).Height(max(6, min(24, m.height-8))).Value(&m.pick))))
 	return m.form.Init()
 }
 
@@ -295,7 +298,7 @@ func (m *model) edit(problem string) tea.Cmd {
 	if problem != "" {
 		about = append([]string{m.look.bad().Render("Not saved: " + problem)}, about...)
 	}
-	m.editing = true
+	m.screen, m.editing = changing, true
 	var field huh.Field = huh.NewInput().Title(s.name()).Description(strings.Join(about, "\n")).Value(&m.value)
 	if len(s.Choices) > 0 {
 		field = huh.NewSelect[string]().Title(s.name()).Description(strings.Join(about, "\n")).
@@ -318,12 +321,13 @@ func (m *model) chosen() tea.Cmd {
 				m.changes = append(m.changes, change{s, m.value})
 			}
 		}
+		if m.drafting {
+			return m.drafted()
+		}
 		return m.change()
 	case m.pick >= 0:
 		m.value = m.settings[m.pick].Value
 		return m.edit("")
-	case m.drafting:
-		return m.drafted()
 	case m.reviewed && !m.changed:
 		m.form = m.review()
 		return m.form.Init()
@@ -347,13 +351,13 @@ func (m *model) wide() bool { return m.width >= wideWindow }
 
 // across is the width of the questions.
 func (m *model) across() int {
-	if m.wide() && m.screen != changing { // the settings need the whole width
+	if m.wide() && (m.screen != changing || m.drafting) { // the settings need the whole width
 		return m.inside() - sideWidth - sideGap
 	}
 	return m.inside()
 }
 
-func (m *model) listHeight() int { return max(6, min(16, m.height-8)) }
+func (m *model) listHeight() int { return max(6, min(18, m.height-8)) }
 
 func clock(seconds int) string { return fmt.Sprintf("%d:%02d", seconds/60, seconds%60) }
 
@@ -422,6 +426,10 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 		m.width, m.height = msg.Width, msg.Height
 		if m.form != nil {
 			m.langs.Height(m.listHeight())
+			m.list.Height(m.listHeight())
+			if m.screen == asking && m.field() == "settings" {
+				m.list.Options(m.options("✔  Done, go on")...) // cut to the new width
+			}
 			m.styled(m.form)
 		}
 		msg.Height -= 6 // for the form: without the title, the keys and the margins
@@ -489,6 +497,9 @@ func (m *model) Update(msg tea.Msg) (tea.Model, tea.Cmd) {
 
 // field is the key of the question that is asked now.
 func (m *model) field() string {
+	if m.drafting {
+		return "settings"
+	}
 	if f := m.form.GetFocusedField(); f != nil {
 		return f.GetKey()
 	}
@@ -503,8 +514,16 @@ func (m *model) pass(msg tea.Msg) (tea.Model, tea.Cmd) {
 	before := m.field()
 	next, cmd := m.form.Update(msg)
 	m.form = next.(*huh.Form)
-	if m.screen == asking && before == "settings" && m.field() == "name" && m.a.settings == "change" {
-		return m, m.draft()
+	if after := m.field(); m.screen == asking && after != before {
+		switch {
+		case before == "settings" && after == "name" && m.pick >= 0: // not "done": change this one
+			m.form.PrevGroup()
+			m.waiting, m.drafting = m.form, true
+			return m, m.chosen()
+		case after == "settings":
+			m.pick = -1
+			return m, tea.Batch(cmd, m.draft())
+		}
 	}
 	if m.form.State == huh.StateAborted {
 		return m, tea.Quit
@@ -706,9 +725,6 @@ func (m *model) checklist() string {
 
 func (m *model) View() tea.View {
 	about, keys, right := m.name, "", ""
-	if m.drafting {
-		about = "Settings of the new video"
-	}
 	var stages []stage
 	wrapped := func(text string) string { return lipgloss.NewStyle().Width(m.across()).Render(text) }
 	quiet := m.look.quiet()
@@ -717,7 +733,7 @@ func (m *model) View() tea.View {
 		help := m.form.Help()
 		keys = help.ShortHelpView(m.form.KeyBinds())
 	}
-	if m.screen == asking {
+	if m.screen == asking || m.drafting {
 		about, stages = "Wikipedia, as a moving map", m.questionStages()
 	} else if m.screen != changing {
 		stages = m.workStages()

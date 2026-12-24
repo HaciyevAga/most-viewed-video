@@ -48,8 +48,8 @@ Drawings: "Wikimost app looks", look D.
 
 - **Questions.** Left: What, Where, Time, Size, Speed, Name and start. An answered step has its
   colour, a ✔ and the answer; the open one is bright; later ones are grey. Right: the question.
-- **Settings** is a step between Speed and Name and start (asked for after the first version): keep
-  them, or change any in the full list. Going back keeps the changes; another language drops them.
+- **Settings** is a step between Speed and Name and start (asked for after the first version): the
+  full list next to the tiles, with "Done, go on" as its first line. No question comes before it. Going back keeps the changes; another language drops them.
 - **Work.** Left: the real steps with the time each took. Right: a tile that fills with colour from
   left to right, with a large percentage, the time left and the last line of output. A step
   without a known length shows the spinner and the time so far instead of a percentage.

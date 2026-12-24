@@ -299,8 +299,10 @@ func TestDraft(t *testing.T) {
 		t.Helper()
 		for i, s := range m.settings {
 			if s.name() == name {
-				m.pick = i
-				m.chosen()
+				m.pick, m.waiting, m.drafting = i, m.form, true
+				if m.chosen(); !m.editing {
+					t.Fatal("not asked:", name)
+				}
 				m.value = value
 				if m.chosen(); m.editing {
 					t.Fatal("not saved:", name)
@@ -310,8 +312,8 @@ func TestDraft(t *testing.T) {
 		}
 		t.Fatal("not in the list:", name)
 	}
-	if m.draft(); m.screen != changing || !m.drafting {
-		t.Fatal(m.problem)
+	if m.draft(); m.screen != asking || len(m.settings) < 30 {
+		t.Fatal(m.problem, len(m.settings))
 	}
 	for _, s := range m.settings {
 		if asked[s.name()] {
@@ -324,12 +326,8 @@ func TestDraft(t *testing.T) {
 	if len(earlierRuns()) != 0 {
 		t.Error("the draft is offered as a video:", earlierRuns())
 	}
-	m.pick = -1
-	if m.chosen(); m.screen != asking || m.drafting || len(m.kept()) != 2 {
+	if m.screen != asking || m.drafting || len(m.kept()) != 2 {
 		t.Fatal(m.screen, m.kept())
-	}
-	if _, err := os.Stat(runFile(draft)); err == nil {
-		t.Error("the draft is still there")
 	}
 	// Another answer keeps the changes, another language does not: its texts are others.
 	a.size = 3
@@ -424,11 +422,14 @@ func TestBack(t *testing.T) {
 		{enter, []string{"Length in seconds", "a number of seconds"}},
 		{back, []string{"How fast?", "> Choose the length"}},
 		{down, []string{"> Calm"}},
-		{enter, []string{"Advanced settings", "> ✔  Keep"}},
-		{down, []string{"> ⚙  Change"}},
-		{enter, []string{"Which setting?", "Done, go on"}},
+		{enter, []string{"> ✔  Done, go on", "data · top_n"}},
+		{down, []string{"> data · keyframe_days"}},
+		{enter, []string{"Leave it as it is"}},
+		{tea.WindowSizeMsg{Width: 90, Height: 40}, []string{"> 7"}},   // a terminal sends it by itself
+		{enter, []string{"> data · keyframe_days", "✔  Done, go on"}}, // back at the same one
+		{tea.KeyPressMsg{Code: tea.KeyUp}, []string{"> ✔  Done, go on"}},
 		{enter, []string{"Name of this video"}},
-		{back, []string{"Advanced settings", "> ⚙  Change"}},
+		{back, []string{"> ✔  Done, go on", "data · top_n"}},
 	} {
 		p.Send(s.key)
 		if w.shows(t, s.want...); t.Failed() {

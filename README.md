@@ -51,8 +51,8 @@ offer only older ones; the script then says which one to get from its website.
 
 ## Change more
 
-Choose "Change settings" before you name a new video or after its test clip, or go on with an earlier video and choose
-"Change its settings first".
+A new video has a step "Settings" with the list of all settings. Later, choose "Change settings"
+after the test clip, or go on with an earlier video and choose "Change its settings first".
 The app lists all settings, checks what you type and saves it in `runs/NAME.toml`, so each video
 has its own. Your name and contact go to `local.toml` and count for all videos.
 
