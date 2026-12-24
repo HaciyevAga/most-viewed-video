@@ -32,6 +32,16 @@ def load(path="config.toml", today=None):
     for key in ("keyframe_days", "window_days", "trend_days", "top_n"):
         if data[key] < 1:
             raise ValueError(f"data.{key} must be at least 1")
+    video = cfg["video"]
+    for key in ("fps", "duration_seconds", "part_seconds"):
+        if video[key] <= 0:
+            raise ValueError(f"video.{key} must be more than 0")
+    if video["width"] < 1080:
+        raise ValueError("video.width must be at least 1080, or the texts overlap")
+    if video["width"] % 2 or video["height"] % 2 or video["height"] <= 0:
+        raise ValueError("video.width and video.height must be even numbers")
+    if not 0 <= video["crf"] <= 51:
+        raise ValueError("video.crf must be from 0 to 51")
     if data["start"] > data["end"]:
         raise ValueError("data.start is after data.end")
 

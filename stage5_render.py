@@ -31,6 +31,17 @@ def probe(video):
     return {**found["streams"][0], **found["format"]}
 
 
+def drop_outdated_parts(cfg, folder):
+    """The version of the drawing does not know these settings, so the parts remember them."""
+    parts = folder / "parts"
+    made_with = parts / "made_with.json"
+    now = json.dumps({key: cfg["video"][key] for key in ("crf", "part_seconds")})
+    if made_with.exists() and made_with.read_text(encoding="utf-8") != now:
+        shutil.rmtree(parts)
+    parts.mkdir(exist_ok=True)
+    made_with.write_text(now, encoding="utf-8")
+
+
 def make_part(cfg, folder, draw, number, start, end):
     """Draw and encode one part, if it is not there yet. Returns its path."""
     path = folder / "parts" / f"{number:03}.mp4"
@@ -101,6 +112,7 @@ def main():
     top, timeline, folder, draw = prepare(cfg)
     if not timeline["photos"]:
         raise SystemExit("No images yet: run stage5_images.py first")
+    drop_outdated_parts(cfg, folder)
     days = keyframes(top, cfg["data"])
     parts = split_parts(timeline["frames"], round(cfg["video"]["fps"] * cfg["video"]["part_seconds"]))
     out = cfg["output_dir"] / "video"

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"regexp"
 	"strconv"
@@ -47,7 +48,7 @@ type answers struct {
 	run, mail, handle, language, period, start, end string
 	size                                            int
 	speed, seconds, name                            string
-	begin                                           bool
+	begin                                           string // start, change or cancel
 }
 
 // The page views begin on 1 July 2015, and the trend needs the days before the start.
@@ -213,6 +214,39 @@ func (a *answers) savePerson() error {
 		return err
 	}
 	return os.WriteFile("local.toml", b.Bytes(), 0o600)
+}
+
+// setting is one value of the config, as settings.py shows it.
+type setting struct {
+	Path        []string
+	Value, Note string
+	Personal    bool
+}
+
+func (s setting) name() string { return strings.Join(s.Path, " · ") }
+
+func settingsTool(args ...string) ([]byte, error) {
+	var problem bytes.Buffer
+	cmd := exec.Command("python3", append([]string{"settings.py"}, args...)...)
+	cmd.Stderr = &problem
+	out, err := cmd.Output()
+	if text := strings.Split(strings.TrimSpace(problem.String()), "\n"); err != nil && text[0] != "" {
+		err = errors.New(text[len(text)-1]) // the last line of a traceback has the reason
+	}
+	return out, err
+}
+
+func readSettings(name string) (all []setting, err error) {
+	out, err := settingsTool(runFile(name))
+	if err == nil {
+		err = json.Unmarshal(out, &all)
+	}
+	return
+}
+
+func changeSetting(name string, s setting, value string) error {
+	_, err := settingsTool(append([]string{runFile(name), value}, s.Path...)...)
+	return err
 }
 
 func readLocal() (map[string]map[string]any, error) {

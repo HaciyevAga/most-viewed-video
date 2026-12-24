@@ -16,7 +16,7 @@ import (
 func project(t *testing.T) {
 	root, _ := filepath.Abs("..")
 	t.Chdir(t.TempDir())
-	for _, name := range []string{"config.toml", "config.py", "languages"} {
+	for _, name := range []string{"config.toml", "config.py", "settings.py", "languages"} {
 		if out, err := exec.Command("cp", "-R", filepath.Join(root, name), ".").CombinedOutput(); err != nil {
 			t.Fatal(string(out))
 		}
@@ -185,6 +185,40 @@ func TestStartAndStop(t *testing.T) {
 	}
 }
 
+// A setting is picked from the list, a wrong value is asked again, a good one is saved.
+func TestChangeSettings(t *testing.T) {
+	project(t)
+	os.WriteFile("local.toml", []byte("[wikimedia]\nuser_agent = \"x\"\n"), 0o600)
+	m := &model{a: &answers{language: "en", name: "one", begin: "change"}, lead: 96, width: 90, height: 40}
+	m.answered()
+	if m.screen != changing || len(m.settings) < 40 {
+		t.Fatal(m.screen, m.problem, len(m.settings))
+	}
+	find := func(name string) setting {
+		for i, s := range m.settings {
+			if s.name() == name {
+				m.pick = i
+				return s
+			}
+		}
+		t.Fatal("not in the list:", name)
+		return setting{}
+	}
+	find("data · top_n")
+	m.chosen()
+	if !m.editing || m.value != "25" {
+		t.Fatal(m.editing, m.value)
+	}
+	m.value = "many"
+	if m.chosen(); !m.editing || !strings.Contains(m.form.View(), "Not saved") {
+		t.Error("a wrong value was accepted")
+	}
+	m.value = "15"
+	if m.chosen(); m.editing || find("data · top_n").Value != "15" || !m.changed {
+		t.Error("the value was not saved")
+	}
+}
+
 // shift+tab must leave a field that is still empty.
 func TestBack(t *testing.T) {
 	project(t)
@@ -196,7 +230,7 @@ func TestBack(t *testing.T) {
 		"Length in seconds": {enter, enter, enter, down, down, down, enter, enter},
 		"How fast?":         {enter, enter, enter, down, down, down, enter, back},
 	} {
-		m := &model{a: &answers{begin: true}, lead: 96}
+		m := &model{a: &answers{begin: "start"}, lead: 96}
 		m.form = m.questions()
 		p := tea.NewProgram(m, tea.WithInput(nil), tea.WithoutRenderer(), tea.WithWindowSize(90, 40))
 		go func() {

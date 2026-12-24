@@ -33,6 +33,9 @@ First use: Azerbaijani Wikipedia (az.wikipedia), 1 Jan 2020 to today.
 
 - Go with bubbletea, huh, lipgloss and bubbles, all v2. `main.go` has the screens, `settings.go`
   the answers and the files they go to, `steps.go` starts the stages and reads their progress.
+- `settings.py` shows and changes any setting of a run for the app: it writes only `runs/NAME.toml`,
+  or `local.toml` for what is personal or already there, and undoes what `config.load` refuses.
+  New settings appear in the app by themselves; the comment behind them in `config.toml` is their help.
 - It holds no logic of the stages. It reads progress from their output: `12/40`, `12 of 40` and
   `Part 2 of 9` (`... done`). Keep such lines in long stages, and flush them.
 - All output of a run is also in `runs/NAME.log`.
@@ -200,4 +203,5 @@ How it works:
   top left.
 - `placePhoto()` depends on the cell alone, so the picture moves as smoothly as the cell.
 - Finished parts are in `animation/{version}/parts/`. Changing data, images or drawing code gives
-  a new version, which deletes them.
+  a new version, which deletes them. `crf` and `part_seconds` are not in the version, so
+  `parts/made_with.json` remembers them.
