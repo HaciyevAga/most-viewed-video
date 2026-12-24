@@ -154,7 +154,7 @@ func (m *model) questions() *huh.Form {
 
 func (m *model) review() *huh.Form {
 	return m.styled(huh.NewForm(huh.NewGroup(huh.NewSelect[string]().Title("Happy with the photos and the test clip?").
-		Description(m.estimate).Value(&m.choice).Options(
+		Description(m.estimate + "\nThe files are in " + m.out).Value(&m.choice).Options(
 		huh.NewOption("▶  Make the full video", "make"),
 		huh.NewOption("   Look at the photos", "photos"),
 		huh.NewOption("   Play the test clip", "clip"),
