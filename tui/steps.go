@@ -37,9 +37,9 @@ func steps(name string) (before []step, full step) {
 	before = append(before,
 		step{"Prepare the browser", []string{"npx", "playwright", "install", "chromium-headless-shell"}},
 		step{"Download page views", []string{"python3", "stage1_data.py", run}},
-		step{"Sort articles into topics", []string{"python3", "stage2_clean.py", run}},
+		step{"Sort into topics", []string{"python3", "stage2_clean.py", run}},
 		step{drawing, []string{"python3", "stage3_frame.py", "--config", run}},
-		step{"Get photos, find faces", []string{"python3", "stage5_images.py", "--config", run}},
+		step{"Get photos and faces", []string{"python3", "stage5_images.py", "--config", run}},
 		step{"Make a test clip", []string{"python3", "stage5_render.py", "--config", run, "--test"}})
 	return before, step{"Make the full video", []string{"python3", "stage5_render.py", "--config", run}}
 }

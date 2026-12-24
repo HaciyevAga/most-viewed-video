@@ -111,6 +111,65 @@ print(json.dumps(config.load(sys.argv[1]), default=str))`, runFile(a.name)).Comb
 	}
 }
 
+// A country video: only possible dates, the texts of the country, and nothing left of a language.
+func TestCountry(t *testing.T) {
+	project(t)
+	for _, period := range []string{"all", "2020"} {
+		a := &answers{what: "country", country: "GB", language: "az", period: period, speed: "Calm"}
+		if a.name = a.defaultName(96); !strings.HasPrefix(a.name, "en-GB-2021-04-07-") {
+			t.Error(a.name)
+		}
+		if a.what = "language"; a.wiki() != "az" || a.place().Code != "" || strings.Contains(a.defaultName(96), "GB") {
+			t.Error("something of the country is left:", a.defaultName(96))
+		}
+		a.what = "country"
+		if err := a.save(96); err != nil {
+			t.Fatal(err)
+		}
+		out, err := exec.Command("python3", "-c", `import sys, config
+c = config.load(sys.argv[1])
+print(c["output_dir"], c["data"]["country"], c["data"]["language"], c["data"]["download_start"], c["text"]["title"][1], c["text"]["note"], sep="|")`,
+			runFile(a.name)).CombinedOutput()
+		if err != nil {
+			t.Fatal(string(out))
+		}
+		got := strings.Split(strings.TrimSpace(string(out)), "|")
+		dir, _, err := outputDir(a.name)
+		if err != nil || !strings.HasSuffix(got[0], dir) || !strings.Contains(dir, "en-GB") {
+			t.Errorf("the app looks in %s, the stages write to %s", dir, got[0])
+		}
+		if want := []string{"GB", "en", "2021-01-01", "the United Kingdom, {date}"}; !slices.Equal(got[1:5], want) ||
+			!strings.HasPrefix(got[5], "English Wikipedia articles read in the United Kingdom.") {
+			t.Error(got)
+		}
+		// The note has one line in the picture, and the one for a language just fits.
+		if len(got[5]) > 160 {
+			t.Error("the note is too long:", len(got[5]))
+		}
+	}
+}
+
+// The app and the adapter have the same countries.
+func TestCountries(t *testing.T) {
+	t.Chdir("..")
+	out, err := exec.Command("python3", "-c", "import json\nfrom sources import wikimedia\nprint(json.dumps(wikimedia.COUNTRIES))").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+	var there map[string]string
+	if err := json.Unmarshal(out, &there); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range countries() {
+		if there[c.Code] != c.Language || c.Name == "" || c.Within == "" || languageName(c.Language) == c.Language {
+			t.Errorf("%+v", c)
+		}
+	}
+	if len(there) != len(countries()) {
+		t.Error(there)
+	}
+}
+
 func TestLanguages(t *testing.T) {
 	t.Chdir("..")
 	seen := map[string]bool{}
@@ -230,6 +289,70 @@ func TestChangeSettings(t *testing.T) {
 	}
 }
 
+// The settings of a new video, changed before it has a name.
+func TestDraft(t *testing.T) {
+	project(t)
+	a := &answers{what: "language", language: "en", mail: "me@example.com", handle: "@me", name: "one", speed: "Calm", begin: "start"}
+	m := &model{a: a, lead: 96, width: 90, height: 40}
+	m.form = m.questions()
+	set := func(name, value string) {
+		t.Helper()
+		for i, s := range m.settings {
+			if s.name() == name {
+				m.pick, m.waiting, m.drafting = i, m.form, true
+				if m.chosen(); !m.editing {
+					t.Fatal("not asked:", name)
+				}
+				m.value = value
+				if m.chosen(); m.editing {
+					t.Fatal("not saved:", name)
+				}
+				return
+			}
+		}
+		t.Fatal("not in the list:", name)
+	}
+	if m.draft(); m.screen != asking || len(m.settings) < 30 {
+		t.Fatal(m.problem, len(m.settings))
+	}
+	for _, s := range m.settings {
+		if asked[s.name()] {
+			t.Error("asked twice:", s.name())
+		}
+	}
+	set("data · top_n", "15")
+	set("text · top", "Best")
+	set("text · handle", "@you")
+	if len(earlierRuns()) != 0 {
+		t.Error("the draft is offered as a video:", earlierRuns())
+	}
+	if m.screen != asking || m.drafting || len(m.kept()) != 2 {
+		t.Fatal(m.screen, m.kept())
+	}
+	// Another answer keeps the changes, another language does not: its texts are others.
+	a.size = 3
+	if a.language = "az"; len(m.kept()) != 0 {
+		t.Error("English texts in an Azerbaijani video")
+	}
+	a.language = "en"
+	if err := a.save(m.lead, m.kept()...); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.savePerson(); err != nil {
+		t.Fatal(err)
+	}
+	all, err := readSettings("one")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, s := range all {
+		want := map[string]string{"data · top_n": "15", "text · top": "Best", "video · width": "1920", "text · handle": "@you"}[s.name()]
+		if want != "" && s.Value != want {
+			t.Errorf("%s is %s instead of %s", s.name(), s.Value, want)
+		}
+	}
+}
+
 // watched lets a test look at the form while the program runs.
 type watched struct {
 	sync.Mutex
@@ -270,12 +393,19 @@ func TestBack(t *testing.T) {
 	p := tea.NewProgram(w, tea.WithInput(nil), tea.WithoutRenderer(), tea.WithWindowSize(90, 40))
 	ended := make(chan error, 1)
 	go func() { _, err := p.Run(); ended <- err }()
-	w.shows(t, "Which Wikipedia?")
+	w.shows(t, "What should the video show?", "> A language")
 	for _, s := range []struct {
 		key  tea.Msg
 		want []string
 	}{
-		{enter, []string{"Which time?", "> The last 12"}},
+		{down, []string{"> A country"}},
+		{enter, []string{"Which country?", "> France", "View counts are rounded"}},
+		{enter, []string{"Which time?", "since 7 April 2021"}},
+		{back, []string{"Which country?"}},
+		{back, []string{"What should the video show?", "> A country"}},
+		{down, []string{"> A language"}},
+		{enter, []string{"Which Wikipedia?"}},
+		{enter, []string{"Which time?", "> The last 12", "since 5 October 2015"}},
 		{down, []string{"> Since 2020"}},
 		{down, []string{"> Everything"}},
 		{down, []string{"> Choose the dates"}},
@@ -283,7 +413,7 @@ func TestBack(t *testing.T) {
 		{enter, []string{"First day", "write it as"}}, // forward it is still checked
 		{back, []string{"Which time?", "> Choose the dates"}},
 		{down, []string{"> The last 12"}}, // from the last one to the first
-		{enter, []string{"Which size?", "> ▯  Post"}},
+		{enter, []string{"Which size?", "> ▯ Post"}},
 		{enter, []string{"How fast?", "> Calm"}},
 		{down, []string{"> Normal"}},
 		{down, []string{"> Fast"}},
@@ -291,6 +421,15 @@ func TestBack(t *testing.T) {
 		{enter, []string{"Length in seconds"}},
 		{enter, []string{"Length in seconds", "a number of seconds"}},
 		{back, []string{"How fast?", "> Choose the length"}},
+		{down, []string{"> Calm"}},
+		{enter, []string{"> ✔  Done, go on", "data · top_n"}},
+		{down, []string{"> data · keyframe_days"}},
+		{enter, []string{"Leave it as it is"}},
+		{tea.WindowSizeMsg{Width: 90, Height: 40}, []string{"> 7"}},   // a terminal sends it by itself
+		{enter, []string{"> data · keyframe_days", "✔  Done, go on"}}, // back at the same one
+		{tea.KeyPressMsg{Code: tea.KeyUp}, []string{"> ✔  Done, go on"}},
+		{enter, []string{"Name of this video"}},
+		{back, []string{"> ✔  Done, go on", "data · top_n"}},
 	} {
 		p.Send(s.key)
 		if w.shows(t, s.want...); t.Failed() {

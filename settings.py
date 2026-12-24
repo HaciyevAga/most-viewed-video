@@ -13,7 +13,7 @@ from pathlib import Path
 import config
 
 # Chosen when the video is made: its folder and the files below it depend on them.
-FIXED = {("data", "source"), ("data", "language"), ("data", "name")}
+FIXED = {("data", "source"), ("data", "language"), ("data", "country"), ("data", "name")}
 DAYS = {("data", "start"), ("data", "end")}
 
 

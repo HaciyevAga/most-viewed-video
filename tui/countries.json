@@ -1,0 +1,8 @@
+[
+{"code": "FR", "name": "France", "within": "France", "language": "fr"},
+{"code": "DE", "name": "Germany", "within": "Germany", "language": "de"},
+{"code": "IN", "name": "India", "within": "India", "language": "en"},
+{"code": "IT", "name": "Italy", "within": "Italy", "language": "it"},
+{"code": "GB", "name": "United Kingdom", "within": "the United Kingdom", "language": "en"},
+{"code": "US", "name": "United States", "within": "the United States", "language": "en"}
+]

@@ -5,6 +5,7 @@
 [data]
 source = "wikimedia"      # adapter: sources/{source}.py
 language = "az"
+country = ""              # empty for readers everywhere, or one such as "DE": see sources/{source}.py
 # name = "..."            # own output folder for this run: output/{source}/{language}/{name}
 start = 2020-01-01        # first keyframe
 end = "today"             # or a date such as 2024-12-31
@@ -100,7 +101,7 @@ desktop_share = [0.0015, 0.7]
 
 # Settings that belong to one adapter only.
 [wikimedia]
-# Wikimedia wants to know whom to contact: "most-viewed-video/0.1 (you@example.com)".
+# Wikimedia wants to know whom to contact: "wikimost/0.1 (you@example.com)".
 user_agent = ""             # yours belongs in local.toml
 
 

@@ -62,8 +62,11 @@ def load(path="config.toml", today=None):
     # Today is still being counted, so the last complete day is yesterday (UTC).
     data["download_end"] = min(data["end"], today - timedelta(days=1))
 
+    if not re.fullmatch("([A-Z]{2})?", data["country"]):
+        raise ValueError(f"data.country must be empty or two capital letters: {data['country']}")
+    data["place"] = data["language"] + (f"-{data['country']}" if data["country"] else "")
     for kind in ("cache", "output"):
-        cfg[f"{kind}_dir"] = root / kind / data["source"] / data["language"]
+        cfg[f"{kind}_dir"] = root / kind / data["source"] / data["place"]
     if name := data.get("name"):
         if not re.fullmatch(r"[\w-]+", name):
             raise ValueError(f"data.name may only have letters, digits, - and _: {name}")

@@ -64,6 +64,6 @@ if [[ $(uname) == Linux && ! -e node_modules/playwright ]]; then
   fi
 fi
 
-[[ -e .bin/most-viewed ]] || echo "Building the app, this takes a minute the first time..."
-(cd tui && go build -o ../.bin/most-viewed .)
-exec .bin/most-viewed "$@"
+[[ -e .bin/wikimost ]] || echo "Building the app, this takes a minute the first time..."
+(cd tui && go build -o ../.bin/wikimost .)
+exec .bin/wikimost "$@"
