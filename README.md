@@ -16,6 +16,9 @@ One command turns the page views of a Wikipedia, or of a country, into an animat
 [Start](#start) · [What you get](#what-you-get) · [Good to know](#good-to-know) · [Guide](#guide) · [How it works](#how-it-works)
 
 </div>
+
+<p align="center"><img src="docs/demo.webp" width="830" alt="A silent video of 39 seconds. The app asks a few questions in a terminal and downloads the data. Then a map of the most read articles of English Wikipedia moves from July to November 2024, next to its top 5 and its trend chart."></p>
+
 ## What you get
 
 - **A map that moves.** Each article is a cell, as large as its share of the views. It grows, shrinks, comes and goes from week to week.
