@@ -17,7 +17,7 @@ One command turns the page views of a Wikipedia, or of a country, into an animat
 
 </div>
 
-<p align="center"><img src="docs/demo.webp" width="830" alt="A silent video of 39 seconds. The app asks a few questions in a terminal and downloads the data. Then a map of the most read articles of English Wikipedia moves from July to November 2024, next to its top 5 and its trend chart."></p>
+https://github.com/user-attachments/assets/a00b192a-d11e-4507-9d80-ce55b7abf4a8
 
 ## What you get
 

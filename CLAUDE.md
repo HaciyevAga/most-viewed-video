@@ -223,7 +223,8 @@ How it works:
 - It draws the map with `frame.js` and `animation.js`, without photos, as nothing public may have them.
 - `screens.json` has real screens of the app (`tmux capture-pane -e`, as HTML). Capture them again when
   the app looks different; `docs/app.webp` is one of them.
-- The README shows `docs/demo.webp`, the same video with 10 pictures a second. From `readme.mp4`:
+- The README plays the MP4. GitHub does that only for a file attached in its editor (up to 10 MB): attach
+  the new `readme.mp4` in a comment box, and put the address that appears alone on a line of the README.
+- `docs/demo.webp` is the same video as an animated picture, for places that cannot play it. From `readme.mp4`:
   `ffmpeg -i readme.mp4 -vf fps=10,scale=830:-1:flags=lanczos w/%04d.png`, then
   `img2webp -loop 0 -kmin 30 -kmax 120 -d 100 -lossy -q 20 -m 4 w/*.png -o docs/demo.webp`.
-- GitHub plays an MP4 only when it was attached in its editor (up to 10 MB), so it is not in the repository.
