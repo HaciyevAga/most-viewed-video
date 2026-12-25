@@ -1,6 +1,11 @@
 <div align="center">
 
-# Wikimost
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo-name-dark.svg">
+    <img src="docs/logo-name-light.svg" alt="Wikimost" width="420">
+  </picture>
+</h1>
 
 **What Wikipedia reads, as a moving map.**<br>
 One command turns the page views of a Wikipedia, or of a country, into an animated video.
