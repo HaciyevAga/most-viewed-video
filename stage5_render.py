@@ -4,6 +4,7 @@ Usage: python3 stage5_render.py [--config config.toml] [--test]
 The video is made in parts of [video] part_seconds. A finished part is kept, so a rerun goes
 on where the last one stopped; the frames of a part are deleted once it is encoded. --test
 makes only the part with the busiest date and estimates the time and disk space of the rest.
+The music of [video] music is added when the parts are joined, so another song needs no new parts.
 """
 import argparse
 import json
@@ -16,6 +17,8 @@ import config
 from stage3_frame import HERE, keyframes, pick_day
 from stage4_animation import encode, frame_of, prepare
 
+FADE = 3  # seconds at the end of the music
+
 
 def split_parts(frames, size):
     """[(first frame, last frame), ...]"""
@@ -25,10 +28,16 @@ def split_parts(frames, size):
 def probe(video):
     """What is really in a video file; counts the frames by decoding them."""
     done = subprocess.run(["ffprobe", "-v", "error", "-count_frames", "-select_streams", "v:0", "-show_entries",
-                           "stream=codec_name,pix_fmt,width,height,r_frame_rate,nb_read_frames:format=duration,size",
+                           "stream=codec_name,pix_fmt,width,height,r_frame_rate,nb_read_frames,duration:format=size",
                            "-of", "json", video], check=True, capture_output=True, text=True)
     found = json.loads(done.stdout)
     return {**found["streams"][0], **found["format"]}
+
+
+def has_sound(path):
+    done = subprocess.run(["ffprobe", "-v", "error", "-select_streams", "a", "-show_entries", "stream=codec_name",
+                           "-of", "csv=p=0", path], capture_output=True, text=True)
+    return bool(done.stdout.strip())
 
 
 def drop_outdated_parts(cfg, folder):
@@ -60,11 +69,18 @@ def make_part(cfg, folder, draw, number, start, end):
     return path
 
 
-def join(paths, video):
+def join(paths, video, music=None, seconds=0):
+    """One video of the parts. The music is repeated or cut to `seconds`, the length of the video."""
+    sound, how = [], []
+    if music:
+        sound = ["-stream_loop", "-1", "-t", str(seconds), "-i", music]
+        # Only the first sound of the file: no cover picture, no chapters.
+        how = ["-map", "0:v", "-map", "1:a:0", "-map_chapters", "-1", "-c:a", "aac", "-b:a", "192k",
+               "-af", f"afade=t=out:st={max(0, seconds - FADE)}:d={min(FADE, seconds)}"]
     listing = video.with_suffix(".txt")
     listing.write_text("".join(f"file '{p}'\n" for p in paths), encoding="utf-8")
-    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing, "-c", "copy",
-                    "-movflags", "+faststart", video], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-f", "concat", "-safe", "0", "-i", listing, *sound,
+                    "-c", "copy", *how, "-movflags", "+faststart", video], check=True)
     listing.unlink()
 
 
@@ -77,6 +93,8 @@ def check_video(cfg, timeline, folder, draw, video, samples=10):
         "r_frame_rate": f"{fps}/1", "nb_read_frames": str(frames)}.items() if found[name] != value]
     if abs(float(found["duration"]) - frames / fps) > 0.5 / fps:
         problems.append(f"it lasts {found['duration']} s, not {frames / fps} s")
+    if cfg["music"] and not has_sound(video):
+        problems.append("it has no sound")
 
     chosen = [round(i * (frames - 1) / (samples - 1)) for i in range(samples)]
     out = video.with_name("samples")
@@ -109,6 +127,8 @@ def main():
     parser.add_argument("--test", action="store_true")
     args = parser.parse_args()
     cfg = config.load(args.config)
+    if cfg["music"] and not has_sound(cfg["music"]):
+        raise SystemExit(f"video.music: there is no sound in {cfg['music']}")
     top, timeline, folder, draw = prepare(cfg)
     if not timeline["photos"]:
         raise SystemExit("No images yet: run stage5_images.py first")
@@ -128,7 +148,7 @@ def main():
         png = sum((folder / "frames" / f"{n:06}.png").stat().st_size for n in range(start, start + 10)) / 10
         part = make_part(cfg, folder, draw, number, start, end)
         seconds, scale = time.time() - begun, timeline["frames"] / (end - start + 1)
-        shutil.copy(part, out / "test.mp4")
+        join([part], out / "test.mp4", cfg["music"], (end - start + 1) / cfg["video"]["fps"])
         size = part.stat().st_size
         print(f"Test: frames {start} to {end} in {seconds:.0f} s, {size / 1e6:.0f} MB -> {out / 'test.mp4'}\n"
               f"Whole video: about {max(1, round(seconds * scale / 60))} min and {size * scale / 1e6:.0f} MB; on the way "
@@ -143,7 +163,7 @@ def main():
         paths.append(make_part(cfg, folder, draw, number, start, end))
         print(f"Part {number + 1} of {len(parts)} done: {time.time() - begun:.0f} s", flush=True)
     video = out / f"{cfg['data']['source']}_{cfg['data']['place']}_{days[0]}_{days[-1]}.mp4"
-    join(paths, video)
+    join(paths, video, cfg["music"], timeline["frames"] / cfg["video"]["fps"])
     problems = check_video(cfg, timeline, folder, draw, video)
     for problem in problems:
         print(f"PROBLEM: {problem}")

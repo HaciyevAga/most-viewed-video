@@ -89,6 +89,9 @@ def parse(text, old, path):
             return date.fromisoformat(text)
         except ValueError:
             raise ValueError("write it as 2024-12-31" + " or today" * (path[1] == "end")) from None
+    if path == ("video", "music"):  # a file dragged into a terminal has quotes or backslashes
+        text = text.strip()
+        return text[1:-1] if re.fullmatch(r"'.*'|\".*\"", text) else re.sub(r"\\(.)", r"\1", text)
     if isinstance(old, str):
         if path[:2] == ("topics", "colors") and not re.fullmatch("#[0-9A-Fa-f]{6}", text):
             raise ValueError("write the colour as #2F6FDE")

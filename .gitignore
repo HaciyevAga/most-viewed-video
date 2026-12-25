@@ -3,6 +3,9 @@ cache/
 output/
 corrections/**/images/
 
+# Your own music, which may not be free
+music/
+
 # Personal
 local.toml
 runs/

@@ -105,6 +105,21 @@ with tempfile.TemporaryDirectory(dir=images.HERE) as tmp:
     video = tmp / "out/v.mp4"
     render.join(made, video)
     assert render.check_video(cfg, timeline, folder, draw, video, samples=4) == []
+    assert not render.has_sound(video)
+
+    # Music that is too short is repeated, music that is too long is cut; the pictures stay the same.
+    for length in (0.5, 5):
+        song = cfg["music"] = tmp / f"my song {length}.wav"
+        subprocess.run(["ffmpeg", "-v", "error", "-f", "lavfi", "-i", f"sine=d={length}", song], check=True)
+        render.join(made, video, song, 2)
+        assert render.check_video(cfg, timeline, folder, draw, video, samples=2) == []
+        sound = subprocess.run(["ffmpeg", "-v", "error", "-i", video, "-f", "s16le", "-ac", "1", "-ar", "8000", "-"],
+                               check=True, capture_output=True).stdout
+        sound = [abs(v) for v in memoryview(sound).cast("h")]
+        assert abs(len(sound) / 8000 - 2) < 0.1, "the music is not as long as the video"
+        assert max(sound[8000:8800]) > 500 and max(sound[15600:16000]) < max(sound[:800]) / 4, "no music or no fade"
+    render.join(made, video)
+    assert "it has no sound" in render.check_video(cfg, timeline, folder, draw, video, samples=2)
 
     # Parts are kept until a setting changes that the version does not know.
     render.drop_outdated_parts(cfg, folder)

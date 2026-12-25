@@ -213,7 +213,8 @@ How it works:
   top left.
 - `placePhoto()` depends on the cell alone, so the picture moves as smoothly as the cell.
 - Finished parts are in `animation/{version}/parts/`. Changing data, images or drawing code gives
-  a new version, which deletes them. `crf` and `part_seconds` are not in the version, so
+  a new version, which deletes them. `[video] music` (the user's own file, never one in the repository)
+  is added by `join()` and touches no part. `crf` and `part_seconds` are not in the version, so
   `parts/made_with.json` remembers them.
 
 ## The video of the README (`demo/`)
