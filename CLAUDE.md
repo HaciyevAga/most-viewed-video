@@ -215,3 +215,15 @@ How it works:
 - Finished parts are in `animation/{version}/parts/`. Changing data, images or drawing code gives
   a new version, which deletes them. `crf` and `part_seconds` are not in the version, so
   `parts/made_with.json` remembers them.
+
+## The video of the README (`demo/`)
+
+- Made by `node demo/demo.mjs`; the commands before it are at the top of that file. `demo.html` has
+  the scenes, labels and stickers, in ChicagoFLF. Seconds as arguments make single pictures only.
+- It draws the map with `frame.js` and `animation.js`, without photos, as nothing public may have them.
+- `screens.json` has real screens of the app (`tmux capture-pane -e`, as HTML). Capture them again when
+  the app looks different; `docs/app.webp` is one of them.
+- The README shows `docs/demo.webp`, the same video with 10 pictures a second. From `readme.mp4`:
+  `ffmpeg -i readme.mp4 -vf fps=10,scale=830:-1:flags=lanczos w/%04d.png`, then
+  `img2webp -loop 0 -kmin 30 -kmax 120 -d 100 -lossy -q 20 -m 4 w/*.png -o docs/demo.webp`.
+- GitHub plays an MP4 only when it was attached in its editor (up to 10 MB), so it is not in the repository.

@@ -1,26 +1,52 @@
+<div align="center">
+
 # Wikimost
 
-Makes an animated video of the most read Wikipedia articles over time: a moving map where
-each article is as large as its share of the views, with photos, topics, a trend chart and a top 5.
+**What Wikipedia reads, as a moving map.**<br>
+One command turns the page views of a Wikipedia, or of a country, into an animated video.
 
-You choose the Wikipedia or the country, the dates, the length and the size.
+[![Tests](https://img.shields.io/github/actions/workflow/status/HaciyevAga/wikimost/test.yml?branch=main&label=tests)](https://github.com/HaciyevAga/wikimost/actions/workflows/test.yml)
+[![Runs on macOS and Linux](https://img.shields.io/badge/macOS%20%26%20Linux-2F6FDE)](#start)
+[![224 Wikipedias](https://img.shields.io/badge/Wikipedias-224-1FA08A?logo=wikipedia)](#good-to-know)
+[![Python 3.11 or later](https://img.shields.io/badge/Python-3.11%2B-C99A06?logo=python&logoColor=white)](#start)
+[![Node.js 20 or later](https://img.shields.io/badge/Node.js-20%2B-2E9E44?logo=nodedotjs&logoColor=white)](#start)
+[![Go 1.21 or later](https://img.shields.io/badge/Go-1.21%2B-1C8CA8?logo=go&logoColor=white)](#start)
+[![MIT licence](https://img.shields.io/github/license/HaciyevAga/wikimost?label=licence&color=7B3FB5)](LICENSE)
 
-Wikimost is not affiliated with the Wikimedia Foundation. Wikipedia is its trademark.
+[Start](#start) · [What you get](#what-you-get) · [Good to know](#good-to-know) · [Guide](#guide) · [How it works](#how-it-works)
 
-![One frame of a video: Azerbaijani Wikipedia in the week of Novruz](docs/example.png)
+</div>
+
+<p align="center"><img src="docs/demo.webp" width="830" alt="A silent video of 39 seconds. The app asks a few questions in a terminal and downloads the data. Then a map of the most read articles of English Wikipedia moves from July to November 2024, next to its top 5 and its trend chart."></p>
+
+## What you get
+
+- **A map that moves.** Each article is a cell, as large as its share of the views. It grows, shrinks, comes and goes from week to week.
+- **Topics in colours.** Politics, film, football, recent deaths and more, found through Wikidata and the categories.
+- **Photos** in the cells, only those with a free licence, and a list of the credits. (The video above is drawn without them.)
+- **A trend chart and a top 5** below the map, for every day of the video.
+- **Your choice** of Wikipedia or country, dates, length, texts, fonts and size: post, story, square or landscape.
+
+<table>
+  <tr>
+    <td width="42%"><img src="docs/example.png" alt="One frame of a video: a map of 25 articles in the colours of their topics, with a trend chart, the topics and the top 5 below."><br><b>The video</b><br>Azerbaijani Wikipedia in the week of Novruz</td>
+    <td><img src="docs/app.webp" alt="The app in a terminal: the steps as coloured tiles on the left, the question for the size of the video on the right."><br><b>The app</b><br>It asks, downloads and draws. You make no files by hand.</td>
+  </tr>
+</table>
 
 ## Start
 
-You need macOS with [Homebrew](https://brew.sh), or Linux (on Windows: WSL). In the folder of
-this project:
+You need macOS with [Homebrew](https://brew.sh), or Linux (on Windows: WSL).
 
 ```
+git clone https://github.com/HaciyevAga/wikimost.git
+cd wikimost
 ./make-video.sh
 ```
 
-It offers to install what is missing and starts an app in the terminal. The app asks a few
-questions, downloads the data and the photos, and shows you a sheet of photos and a short test
-clip. The full video is made only after you say yes.
+1. It offers to install what is missing, and starts an app in the terminal.
+2. The app asks a few questions, and downloads the data and the photos.
+3. It shows you a sheet of photos and a short test clip. The full video is made only after you say yes.
 
 Ctrl+C stops it. Everything done so far is kept: start it again and choose the video from the
 list, or give its name:
@@ -49,7 +75,12 @@ offer only older ones; the script then says which one to get from its website.
 - **Photos.** Only photos with a free licence are used. Most need a credit: publish
   `credits.csv` from the output folder together with your video.
 
-## Change more
+## Guide
+
+Click a line to open it.
+
+<details>
+<summary><b>Change more settings</b></summary>
 
 A new video has a step "Settings" with the list of all settings. Later, choose "Change settings"
 after the test clip, or go on with an earlier video and choose "Change its settings first".
@@ -76,13 +107,19 @@ Widths below 1080 are not supported, because the texts would overlap.
 | `runs/NAME.toml` | one video |
 | `local.toml` | your handle and contact address |
 
-### Add a language
+</details>
+
+<details>
+<summary><b>Add a language</b></summary>
 
 Copy `languages/en.toml` to `languages/CODE.toml`, where CODE is the one in the address of that
 Wikipedia. Set `language`, translate `[text]` and the topic names, and adapt the `cat:` patterns
 to the category names there. The `P31=...` patterns are Wikidata numbers and work everywhere.
 
-### Correct topics and photos
+</details>
+
+<details>
+<summary><b>Correct topics and photos</b></summary>
 
 These files are written by hand; the scripts only read them.
 
@@ -103,12 +140,17 @@ item_id,image,focus_x,focus_y,author,licence,link,note
 Some_article,Better photo.jpg,0.5,0.2,,,,why
 ```
 
-### Fonts
+</details>
+
+<details>
+<summary><b>Fonts</b></summary>
 
 Choose them in the settings: `fonts · title` for the title and `fonts · text` for everything else.
 All are free (SIL Open Font License) and installed with the other packages. To add one, install its
 `@fontsource` package and add its name to `FONTS` in `config.py`. `python3 test_stage3.py` then
 shows whether its letters fit.
+
+</details>
 
 ## How it works
 
@@ -131,7 +173,12 @@ It only asks, starts the commands above and shows their progress; their full out
 
 Tests, all offline: `for t in test_*.py; do python3 $t; done` and `(cd tui && go test .)`
 
+The video at the top is made by `demo/demo.mjs`; how is at the top of that file. Its lettering is
+[ChicagoFLF](https://fontlibrary.org/font/chicagoflf) by Robin Casady, in the public domain.
+
 ## Licence
 
 The code is under the [MIT licence](LICENSE). Data and photos are not part of this repository;
 photos keep the licences of their authors.
+
+Wikimost is not affiliated with the Wikimedia Foundation. Wikipedia is its trademark.
