@@ -17,7 +17,7 @@ One command turns the page views of a Wikipedia, or of a country, into an animat
 
 </div>
 
-https://github.com/user-attachments/assets/a00b192a-d11e-4507-9d80-ce55b7abf4a8
+https://github.com/user-attachments/assets/8d2229da-6174-423d-bb4e-88dc676ba1f9
 
 ## What you get
 
