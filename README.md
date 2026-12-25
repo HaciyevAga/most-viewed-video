@@ -31,6 +31,7 @@ https://github.com/user-attachments/assets/8d2229da-6174-423d-bb4e-88dc676ba1f9
 - **Photos** in the cells, only those with a free licence, and a list of the credits. (The video above is drawn without them.)
 - **A trend chart and a top 5** below the map, for every day of the video.
 - **Your choice** of Wikipedia or country, dates, length, texts, fonts and size: post, story, square or landscape.
+- **Your music**, if you want some: name a sound file and it plays under the video.
 
 <table>
   <tr>
@@ -144,6 +145,21 @@ the top left) say what must stay visible.
 item_id,image,focus_x,focus_y,author,licence,link,note
 Some_article,Better photo.jpg,0.5,0.2,,,,why
 ```
+
+</details>
+
+<details>
+<summary><b>Music</b></summary>
+
+Videos have no sound, and no music comes with this project. To add your own, put a sound file in the
+folder `music/` (git ignores it) and write `music/song.mp3` in the setting `video · music`. The path of
+a file anywhere else works too, and you can drag the file into the terminal instead of typing it.
+
+The music is repeated or cut to the length of the video and fades out at the end; the test clip has it
+as well. For another song, change the setting and make the video again: the pictures are kept, so it
+is quick.
+
+Use only music you have the rights to. Platforms may mute or block a video with other music.
 
 </details>
 

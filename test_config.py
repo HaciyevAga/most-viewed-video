@@ -71,11 +71,22 @@ with tempfile.TemporaryDirectory() as tmp:
     assert shown["fonts", "text"]["choices"] == config.FONTS["text"] and not shown["data", "top_n"]["choices"]
     assert shown["images", "width"]["note"] == "of the downloaded images (px)" and ("data", "language") not in shown
 
+    # Music is a file of the user, in the project folder or anywhere else.
+    assert after["music"] is None
+    (tmp / "music").mkdir()
+    (tmp / "music/my song.mp3").touch()
+    full = str(tmp / "music/my song.mp3")
+    for text in ("music/my song.mp3", full, f"'{full}'", full.replace(" ", "\\ ") + " "):  # the last two: dragged
+        settings.change(path, text, ("video", "music"))
+        assert config.load(path)["music"] == tmp / "music/my song.mp3"
+    settings.change(path, "", ("video", "music"))
+    assert config.load(path)["music"] is None
+
     # A wrong value changes nothing.
     saved = path.read_bytes()
     for key, text in [(("data", "top_n"), "many"), (("data", "top_n"), "0"), (("data", "top_n"), "1.5"),
                       (("data", "start"), "2025-01-01"), (("data", "start"), "today"), (("video", "width"), "1000"),
-                      (("video", "height"), "1351"), (("text", "months"), '["one"]'), (("text", "title"), "[1, 2]"),
+                      (("video", "height"), "1351"), (("video", "music"), "music/none.mp3"), (("text", "months"), '["one"]'), (("text", "title"), "[1, 2]"),
                       (("topics", "fallback"), "No such topic"), (("topics", "colors", "World"), "blue"),
                       (("images", "free"), "['(']"), (("fonts", "text"), "Comic Sans"), (("data", "language"), "az"), (("data", "country"), "DE"),
                       (("data", "nothing"), "1")]:

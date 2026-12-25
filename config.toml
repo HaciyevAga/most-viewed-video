@@ -22,6 +22,7 @@ duration_seconds = 420
 min_text = 14              # labels in the treemap below this size (px) are hidden
 crf = 18                   # H.264 quality: lower is better and larger
 part_seconds = 20          # the video is rendered in parts of this length
+music = ""                 # your own sound file, such as "music/song.mp3" (you need the rights to it); empty for no sound
 
 [images]
 width = 960                # of the downloaded images (px)

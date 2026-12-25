@@ -50,6 +50,9 @@ def load(path="config.toml", today=None):
         raise ValueError("video.width and video.height must be even numbers")
     if not 0 <= video["crf"] <= 51:
         raise ValueError("video.crf must be from 0 to 51")
+    cfg["music"] = root / Path(video["music"]).expanduser() if video["music"] else None
+    if cfg["music"] and not cfg["music"].is_file():
+        raise ValueError(f"video.music: there is no file {cfg['music']}")
     for role, names in FONTS.items():
         if cfg["fonts"][role] not in names:
             raise ValueError(f"fonts.{role} must be one of: {', '.join(names)}")
